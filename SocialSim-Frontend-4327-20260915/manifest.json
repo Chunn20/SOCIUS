@@ -1,0 +1,452 @@
+{
+  "format": "socialsim-frontend-delivery",
+  "version": "4327-persona-V2",
+  "date": "2026-09-15",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 4959,
+      "sha256": "e8b81e12c808e02a7e3fa05df1319c48487a96af321d192ef2a7a913459793a7"
+    },
+    {
+      "path": "verify-package.py",
+      "bytes": 4945,
+      "sha256": "dd571c3c809640fb1e55da0742aec42229285bb83d7d8e4fa05486f32de1b959"
+    },
+    {
+      "path": "web/BRAND-MOTION-DESIGN.md",
+      "bytes": 3392,
+      "sha256": "c2fceb233e560833ec9d5ed6684fbeabe45e774e259213124141f4a0ec97df04"
+    },
+    {
+      "path": "web/CASE-LIBRARY-QA.md",
+      "bytes": 22148,
+      "sha256": "ed75570583cd30bba6b03def8abde85aab2d9c94dd9afb436b37355410c1fffa"
+    },
+    {
+      "path": "web/CASE-LIBRARY-README.md",
+      "bytes": 11381,
+      "sha256": "609e5087a021ad9f1ccdd4eb09701a26c20ee500afdb82b069a04eb23c07ea47"
+    },
+    {
+      "path": "web/IMPLEMENTATION-20260914.md",
+      "bytes": 2693,
+      "sha256": "7df80a785ce917d41e3d18784202c714245d3dcd7c77b17ca7904aab600d9365"
+    },
+    {
+      "path": "web/IMPLEMENTATION-20260915.md",
+      "bytes": 2706,
+      "sha256": "05c33cf9f6722f1408a09ac1882df120bb26374d4b5093eb0e5a9141c5effa07"
+    },
+    {
+      "path": "web/README.md",
+      "bytes": 3953,
+      "sha256": "3367aa43d4b49902f99d1437306bdfeec2afe3956cefe16f0246197312c26f02"
+    },
+    {
+      "path": "web/SERVER.md",
+      "bytes": 6935,
+      "sha256": "377eb388c5bbd5c1e9d0d63e4ccbd880b66789a34dfaa83665815e1d9c9a6598"
+    },
+    {
+      "path": "web/SIMULATION-DESIGN.md",
+      "bytes": 3059,
+      "sha256": "04c4d8497315217ad3c753ff04ee09b2549217b7fc57719d7b13cc537b3ec2c9"
+    },
+    {
+      "path": "web/STORY-DESIGN.md",
+      "bytes": 4200,
+      "sha256": "b3745cbd21ac6fddfb4bfb4396dd349e8070bf960262567ba9d0ce380a963dcc"
+    },
+    {
+      "path": "web/app.js",
+      "bytes": 62034,
+      "sha256": "59730fcf82d1d6d6faa842deecf1bd4989af9a9fcaef5dd6fb4358f8664db33b"
+    },
+    {
+      "path": "web/assets/qingxinjing-logo.svg",
+      "bytes": 838,
+      "sha256": "a1de60ca7e3392ccf8fe6c9c95ebf5878867c52698c3b21dbe26570cd7877a46"
+    },
+    {
+      "path": "web/base.css",
+      "bytes": 82153,
+      "sha256": "5b8d338e766bced74a6989595bf18d78a2a838e397304192ce5b7da6cfce0a18"
+    },
+    {
+      "path": "web/brand-motion.css",
+      "bytes": 9251,
+      "sha256": "7f074638828b8c78db4063e8aaea4d86269d0504980fb0fc52aa40119760d7a5"
+    },
+    {
+      "path": "web/brand-motion.js",
+      "bytes": 5284,
+      "sha256": "52190d172c3caa7c5d85ad5500c4a1f659e1fed1238e9788fd5638a0f6d1c108"
+    },
+    {
+      "path": "web/build-bundled-case.mjs",
+      "bytes": 2728,
+      "sha256": "b22a88732c737d7b4450a9252653009cd91c56b63f7196d4913e33670a3f6c15"
+    },
+    {
+      "path": "web/build-event-case.mjs",
+      "bytes": 2468,
+      "sha256": "d4005b19d33c25519101b331b17994eddf216cb765f7b8901a4cbe13d000e9ca"
+    },
+    {
+      "path": "web/build-event-data.py",
+      "bytes": 15529,
+      "sha256": "c36d95f6220edbb1bdb94b382d69d039e3c17ffab1f1cd0fb3eb7ef0f86280c1"
+    },
+    {
+      "path": "web/build-guide.mjs",
+      "bytes": 5195,
+      "sha256": "b00b43924c3e3f79dea1ad73b6588fbc4f28109548205644a6c701a08b077923"
+    },
+    {
+      "path": "web/build-persona-case.mjs",
+      "bytes": 2109,
+      "sha256": "ae15bc237bdadf69943c4c3e319c65307f5684490ea9c09066c1fcb872d0d928"
+    },
+    {
+      "path": "web/build-persona-data.py",
+      "bytes": 20245,
+      "sha256": "612a7eb1b28132484e3c626c64276f3b75f7a3d613d52cebc8ba4ac14fa1614a"
+    },
+    {
+      "path": "web/bundled-case.json",
+      "bytes": 4749519,
+      "sha256": "4e7c0927e5c9c78a9e417be5902505b20086a3db353cdc1dda281940ad4546fc"
+    },
+    {
+      "path": "web/case-library/cases/case_09fbdf3da05e4adda2c9d07f3c2a6617/ver_14862ae0e7844a109599efaa3321ba72.json",
+      "bytes": 4402478,
+      "sha256": "5d1e4b42a2162d6b9f25ba22d6f5b9e5a8b65cbe6566697f9572b25f018a3d4f"
+    },
+    {
+      "path": "web/case-library/cases/case_09fbdf3da05e4adda2c9d07f3c2a6617/ver_d45e87fff69143bb9b35df335ac50ebe.json",
+      "bytes": 3905303,
+      "sha256": "8bd6dc57e861a8daa26461fc8d01c4db3e79e7b598e4773f71b91ee9cb6f7183"
+    },
+    {
+      "path": "web/case-library/cases/case_97974037ef044cb1a41e1d8358b0f7dc/ver_4847a3cd2d354e9fab66b99729735f49.json",
+      "bytes": 1896920,
+      "sha256": "2ea668f7e88572b4fcb74ad3f9d2140b6e37725724db9c0e6ef8af76332551c9"
+    },
+    {
+      "path": "web/case-library/index.json",
+      "bytes": 531,
+      "sha256": "995b9da1910e4dbb3f14c9c913301f502fdbe0bcbcde7e81d5b4668b182322c8"
+    },
+    {
+      "path": "web/case-library.css",
+      "bytes": 5483,
+      "sha256": "63940eaca199670b37862d40d599f59d2c619c0aeb009541006754d5b3302855"
+    },
+    {
+      "path": "web/case-library.js",
+      "bytes": 15949,
+      "sha256": "46bb7a9f00e8e1805a6f22e431040c28c5753dacd6f8b3267ccf9e564f8c044e"
+    },
+    {
+      "path": "web/case-snapshot.js",
+      "bytes": 7288,
+      "sha256": "98ac92ff9518528a209e1fc0a1e7884c20cc4dc32be8a2e2694b85ec8d4f108d"
+    },
+    {
+      "path": "web/case-snapshot.test.mjs",
+      "bytes": 18714,
+      "sha256": "83f2825448bcfb171eae2a75a0382ce4239396afd2c85e969e45c7bdaf487a38"
+    },
+    {
+      "path": "web/cover-motion.test.mjs",
+      "bytes": 12856,
+      "sha256": "42df48e76fdabbccbfb28564a6893099ca1f9af32db15c00f6c471e11c24e004"
+    },
+    {
+      "path": "web/cover-particles.js",
+      "bytes": 1148,
+      "sha256": "0b9f44c117ab5deb1ddecf94c82fef65a0350dc70c88cdc6294e35c2ec5da857"
+    },
+    {
+      "path": "web/data/demo-simulation.json",
+      "bytes": 64610,
+      "sha256": "4eafe7642b807b911ab617e85b503eaa414961afc9a10cfd615181eaea36f271"
+    },
+    {
+      "path": "web/data/event-case.json",
+      "bytes": 3904992,
+      "sha256": "2f2c6851f33310930cf6631f3e524bd07f2b781c97497ffb171294107562c747"
+    },
+    {
+      "path": "web/data/event-study.json",
+      "bytes": 3894976,
+      "sha256": "8da75936d32a4bc35f8d73990e9788078dddca3d28faeeea745b536d8cc96897"
+    },
+    {
+      "path": "web/data/evidence.json",
+      "bytes": 14542,
+      "sha256": "98ac9783c6b0b2617ade4fd68eb240256f37e324a3be97b3576b074444f627d0"
+    },
+    {
+      "path": "web/data/persona-case.json",
+      "bytes": 4402425,
+      "sha256": "026159167dff98136e76bc49d82437cd38f0089940c46e257918e28ed5648381"
+    },
+    {
+      "path": "web/data/persona-study.json",
+      "bytes": 487640,
+      "sha256": "5990923cfb8fa45edb7a35af267e523868c3e2e7e3604e20ef46a2336d51b512"
+    },
+    {
+      "path": "web/editorial.css",
+      "bytes": 672,
+      "sha256": "f64be49a5dc7af0009fab5ba85e73f74f66aeca2fd425bc97fded5e10c7ceb8a"
+    },
+    {
+      "path": "web/event-case.js",
+      "bytes": 13760,
+      "sha256": "8a9a9ee63d8e3cd91a9b492d10cb31084a06fb2a565c33bade689a376ad2f6c5"
+    },
+    {
+      "path": "web/event-case.test.mjs",
+      "bytes": 12834,
+      "sha256": "fdbbb4f17150b0eb0b54000d58b4319b4d8c730e56f625d9321f94588193842d"
+    },
+    {
+      "path": "web/event-data.test.py",
+      "bytes": 11126,
+      "sha256": "b95a0732934a7841b9f5597bfe246879c3c536b27712a8ede5be1b517dafcfbe"
+    },
+    {
+      "path": "web/event-workspace.css",
+      "bytes": 15864,
+      "sha256": "49fb2513fb76cbdacb4f6c03530519d271120935fa4b5b20d936c984280cb9ef"
+    },
+    {
+      "path": "web/event-workspace.js",
+      "bytes": 38534,
+      "sha256": "7da07fdd14f6f82211022ff35df8ffa68234ecff0eb81ba0339f500c37f46a6e"
+    },
+    {
+      "path": "web/event-workspace.test.mjs",
+      "bytes": 7339,
+      "sha256": "6e4d5f93f1a9866021fe25896f5b1740294df91d693e0235d3803b2a77a72c47"
+    },
+    {
+      "path": "web/guide.css",
+      "bytes": 4567,
+      "sha256": "fa7868ccda34dfa7cb9260f6a3d5923887a283c18123aa6a70d09b3f60c83d52"
+    },
+    {
+      "path": "web/guide.html",
+      "bytes": 53316,
+      "sha256": "41332ff9888153d8c033d52d56ff7dfa38b879f564dcc9b8c845a5e7d655ee76"
+    },
+    {
+      "path": "web/guide.js",
+      "bytes": 711,
+      "sha256": "4d24bcfb79d2a233f34b956a66ea0ffe9e92716b2435e11ad2003373dbda470c"
+    },
+    {
+      "path": "web/index.html",
+      "bytes": 16426,
+      "sha256": "f5375f703a6ecc2c9d14ba1947ec3ad2ec123605eb02cacbfdfe284fdb1da761"
+    },
+    {
+      "path": "web/login-gate.js",
+      "bytes": 6794,
+      "sha256": "22d73bff7c9908c67fdababf97a098ceef656bbc20fcb1ac635e4617173ca994"
+    },
+    {
+      "path": "web/login.css",
+      "bytes": 9645,
+      "sha256": "edd1a5f002331fa409888e3dc5a551c6fdc05ac948983df21474fe0aa8570827"
+    },
+    {
+      "path": "web/login.html",
+      "bytes": 5699,
+      "sha256": "46b30f9b59fe187936e330044b22ebc3ebd9fa5b329f6ac459cc2bb76bfcbc5e"
+    },
+    {
+      "path": "web/login.js",
+      "bytes": 3390,
+      "sha256": "aefa0fdab0f58587828cbf35680e9533a999aafe8463fb8ed18226c865530d72"
+    },
+    {
+      "path": "web/login.test.mjs",
+      "bytes": 5939,
+      "sha256": "73917f0a0fae1e196b3086bb15c0be1303fe82ac5dc39f82b5c0293a67400626"
+    },
+    {
+      "path": "web/persona-case.js",
+      "bytes": 18126,
+      "sha256": "a22c730de4d6081521aac6614577ea631176ce18bcdcb1a009fba8e1ac264730"
+    },
+    {
+      "path": "web/persona-case.test.mjs",
+      "bytes": 8167,
+      "sha256": "c34368247e3423846da03169da06751cef69349403a21aacf448037de23026c9"
+    },
+    {
+      "path": "web/persona-data.test.py",
+      "bytes": 9112,
+      "sha256": "31fb2f331311e07ff9989a36b122743769319e9b9de797e8d0cf7125c9d3f08a"
+    },
+    {
+      "path": "web/persona-workspace.css",
+      "bytes": 20279,
+      "sha256": "1fc8cfb3d71ab348d4287842c554525083c8669ca30fee0fcd2984e700ffa4ed"
+    },
+    {
+      "path": "web/persona-workspace.js",
+      "bytes": 40823,
+      "sha256": "a52ff4fe5ee12f385fb5661239ef17e05525ea9d78b29c70ac33cba87e77f2e3"
+    },
+    {
+      "path": "web/persona-workspace.test.mjs",
+      "bytes": 13636,
+      "sha256": "ce65225d701013482595cfd84254ca2b1489d47053fc538b4b272dc16cb86831"
+    },
+    {
+      "path": "web/persona_server_test.py",
+      "bytes": 2567,
+      "sha256": "ebafc0704ce8c55ec1e8f384e31dfa84c7bdee1fac1307158fb2ab49c5fe3929"
+    },
+    {
+      "path": "web/reports.js",
+      "bytes": 20810,
+      "sha256": "104fc9636eb327fde4076819ac94f5faf65cf6b6fc3e0abde5ad356074a7c150"
+    },
+    {
+      "path": "web/server.py",
+      "bytes": 37132,
+      "sha256": "c2e1cd251a2e3d10e390388e970ad3dc08574b132755f68c53c49339cb0a8e63"
+    },
+    {
+      "path": "web/server_test.py",
+      "bytes": 19473,
+      "sha256": "dc6ab9344f2201717d230ece5726e7d057195e1c4c958e530e8bc25232697c08"
+    },
+    {
+      "path": "web/simulation-reports.js",
+      "bytes": 27790,
+      "sha256": "93fc78a0a46e9d04b7ad54656373fa582be0d6ca18cdbe25f220dd40768786c6"
+    },
+    {
+      "path": "web/simulation-ui.js",
+      "bytes": 31971,
+      "sha256": "7e75f5af15e7fe427f6391e5613a86991bd4fcc16347ae2c9e5af76d85c26fca"
+    },
+    {
+      "path": "web/simulation.css",
+      "bytes": 11191,
+      "sha256": "251cba1139926ec7024ff3ed372ca5af37fd978bfca5a8c6afc32b6a56ec854f"
+    },
+    {
+      "path": "web/simulation.js",
+      "bytes": 19191,
+      "sha256": "73bfc3b7e9bf1fca8ed8773a83ac42583795ed70e89edc4066a996f33b4312f1"
+    },
+    {
+      "path": "web/simulation.test.mjs",
+      "bytes": 7574,
+      "sha256": "6a74e044f4eee2b86366a1c63cc1e92098cb078d42f9a103efcb4fab26fab588"
+    },
+    {
+      "path": "web/story-engine.js",
+      "bytes": 24828,
+      "sha256": "3e6aee684896133d23ca1b1e941afdc3c6903118f417bd8c4a1ef5f2c33fefcc"
+    },
+    {
+      "path": "web/story-engine.test.mjs",
+      "bytes": 9341,
+      "sha256": "744a0a098296f093a6e777d37eb3f67dae6cce23d83f5f335ad6e117188a04c3"
+    },
+    {
+      "path": "web/story-library.test.mjs",
+      "bytes": 16940,
+      "sha256": "01b8bf7630b64b13c16dc7a82782c781a99d6a16f0da113a8b3aa2745b72f3e3"
+    },
+    {
+      "path": "web/story-report.js",
+      "bytes": 26002,
+      "sha256": "e8719b9bd4e42c0e4a14b2ab0b4442c670ef5ec66388a3579748e5705ea61aa4"
+    },
+    {
+      "path": "web/story-report.test.mjs",
+      "bytes": 7861,
+      "sha256": "ee9fcb04b2f1683fab37f60ad83f4e1be11caa006683dc355628d37c95149cbc"
+    },
+    {
+      "path": "web/story-ui.js",
+      "bytes": 68731,
+      "sha256": "c0dde27ba727675c47f58abeece0aaa8eac1ca327bfa4ee51fce25c2ec9e4303"
+    },
+    {
+      "path": "web/story.css",
+      "bytes": 22575,
+      "sha256": "e52cb729ffae0e90d950d1b97185f46d887f4a682f1d1a3e66def0dfc1e6a670"
+    },
+    {
+      "path": "web/survey.css",
+      "bytes": 25164,
+      "sha256": "9d87a60c691022c12b863cef3dcc3f820edb9e42f479693523a5cfeea74f68e1"
+    },
+    {
+      "path": "web/启动新案例.command",
+      "bytes": 605,
+      "sha256": "a78bf9c96b402bfb198cc67a62e4b56fd3384e8c0aed020d3cd263567bdb2d05"
+    },
+    {
+      "path": "web/启动案例库.command",
+      "bytes": 1649,
+      "sha256": "ce8c18b2032bbaf99d0229df138871d35ff99adc2e9af7d7ba3b7d90f62f7f09"
+    },
+    {
+      "path": "web/情境推演-六幕讲解稿.md",
+      "bytes": 2752,
+      "sha256": "04190d1b03c325c415bd070c676f8dc2032627dc231c05af2ded2bfda570eb4e"
+    },
+    {
+      "path": "web/新案例-自然语言配置.md",
+      "bytes": 1602,
+      "sha256": "ffbe8b192debf91c20c7a4e962435f25fbb9bb98a8f603763e23cc81b9fcab9d"
+    },
+    {
+      "path": "web/本版说明.md",
+      "bytes": 1467,
+      "sha256": "6aa279d0c2a675506043926e7b688451c8a3a4abe7ee91ec6f47f85097ca816d"
+    },
+    {
+      "path": "web/青境SocialSim-双案例使用讲稿.md",
+      "bytes": 13726,
+      "sha256": "8d143cd22c753574b32cd4e9f9fbdb512b0de4a3e53ff32fa4f9365970a13528"
+    },
+    {
+      "path": "web/青境SocialSim-逐页操作与双案例价值讲解稿.md",
+      "bytes": 51657,
+      "sha256": "4d34f99c794400a786ad41dee49dcf22e55c65a3aa7bee5cbdd116dad9ab1df2"
+    },
+    {
+      "path": "web/青心镜-用户操作指南.md",
+      "bytes": 47540,
+      "sha256": "ae5aa30e94714dbe8e0110cb8c868dbdd6bb1e1fa1fecd3578ffaa69add66768"
+    },
+    {
+      "path": "web/验收记录-20260914.md",
+      "bytes": 2197,
+      "sha256": "dacac6de1b74755ddcb8d229a7287d38e03d84ab0773ae8d9e898acf8e7c4a66"
+    },
+    {
+      "path": "交付校验.md",
+      "bytes": 1306,
+      "sha256": "ba16d4673ceadb51065901c6224866c32c30231637f98f56105da9498e53e68b"
+    },
+    {
+      "path": "启动-Mac.command",
+      "bytes": 1131,
+      "sha256": "91a6cbdfb0b22319ad73f373b8a590c2dae5486e89a749d752b21cc414a03726"
+    }
+  ]
+}

@@ -1,0 +1,447 @@
+Metadata-Version: 2.4
+Name: recspreadsim
+Version: 0.1.0
+Summary: A recommendation-mediated propagation simulation framework.
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: openai<3.0.0,>=1.0.0
+
+# RecSpreadSim 推荐传播仿真平台
+
+RecSpreadSim 是一个面向推荐平台的通用传播仿真框架。给定模拟目标后，系统从用户池中抽样并校准目标用户，在离线代理平台中运行“推荐、触达、心智、行为、反馈”闭环，用于预测内容或策略的传播效果、用户影响、风险和优化方向。
+
+当前版本是可配置、可重复、支持并行运行的研究原型，不会连接或修改真实推荐平台。`EvalAgent/`、`oasis/`、`RECOSim/` 和 `SocioVerse/` 作为只读参考代码或本地数据来源，不属于 RecSpreadSim 的运行时 Python 依赖。
+
+## 一、整体仿真流程
+
+```text
+实验目标与配置
+    ↓
+从 SocioVerse / 文件 / 合成用户池抽样
+    ↓
+目标受众过滤与平台属性校准
+    ↓
+构建目标内容、任务内容和背景内容池
+    ↓
+逐时间步判断用户是否在线
+    ↓
+为在线用户生成不同长度的个性化推荐流
+    ↓
+ABM 用户或 LLM-user 产生心智与行为反应
+    ↓
+统一提交内容统计和用户长期状态
+    ↓
+下一时间步使用更新后的反馈重新推荐
+    ↓
+输出传播、心智、分群、影响力、风险和优化结果
+```
+
+每个时间步使用两阶段执行：
+
+1. 冻结该时间步开始时的平台统计。
+2. 并行计算每个在线用户的推荐流、心智响应和行为计划。
+3. 按稳定的用户顺序提交曝光、互动和用户状态。
+
+这种设计允许同一步中的用户看到不同内容、阅读不同数量的内容，也允许部分用户离线；同时避免线程完成顺序改变同一步的平台反馈。
+
+## 二、主要功能
+
+### 1. 实验配置
+
+完整实验通过 JSON 配置，主要包含：
+
+- `goal`：模拟任务、目标平台、目标受众、关注指标和约束。
+- `user_pool`：SocioVerse 或外部用户池路径。
+- `target_content`：普通单次实验重点观察的目标内容。
+- `background_content`：与目标内容竞争曝光的背景内容。
+- `config`：时间步、用户规模、推荐流长度、在线调度、并行和推荐参数。
+- `micro_mind_distillation`：是否将 micro users 的响应蒸馏到宏观 ABM。
+- `llm_user`：是否启用 EvalAgent-like LLM 用户及调用预算。
+- `content_variants`、`strategy_variants`：内容和策略对比候选。
+- `oasis_content_pool`、`task_content_generation`、`result_analysis`：单目标内容活动配置。
+
+真正控制仿真时间步数的是 `config.steps`；`config.feed_size` 是单个在线用户在一个时间步中最多查看的推荐内容数。
+
+### 2. 用户池抽样与校准
+
+系统支持：
+
+- SocioVerse JSON 文件或目录。
+- 通用 JSONL、CSV 用户池。
+- 无外部数据时自动生成的合成用户池。
+
+SocioVerse 数据会被转换为统一用户画像，包括年龄、地区、兴趣、信念、信任、活跃度、接受度、平台习惯、社交关系和记忆。
+
+抽样时先按 `goal.audience` 中的年龄、地区和兴趣筛选，再按随机种子抽取 `total_users`。如果没有任何用户满足全部条件，系统会退回完整用户池并在 `user_pool_summary.fallback_used` 中记录。抽样后会根据平台类型进行轻量规则校准。
+
+`llm_user_count` 决定 micro users 数量。micro users 从已抽样用户中依据活跃度、接受度和信任度选取并保持一定分布；未启用 LLM 时，这些用户仍使用 ABM。
+
+### 3. 内容池
+
+普通单次实验的内容池为：
+
+```text
+target_content + background_content
+```
+
+单目标内容活动还支持：
+
+1. 只读加载 OASIS 的 Twitter、e-mall 和 Reddit 数据。
+2. 由 LLM 围绕同一个模拟目标生成 N 条任务内容。
+3. 将生成内容与多样化背景内容放入同一个推荐池。
+4. 在推荐和用户反应阶段同等对待所有内容。
+5. 在结果层重点追踪 N 条任务内容的逐条和联合传播结果。
+6. 可选地调用 LLM 对模拟结果进行中文复盘。
+
+### 4. 推荐系统
+
+默认推荐模式是 `oasis_like`，每条候选内容由以下信号加权排序：
+
+- `hot`：种子曝光、点击、点赞、评论、分享、关注和负反馈形成的热度。
+- `embedding`：用户兴趣、信念、记忆与内容文本的 token cosine 相似度。
+- `trace`：历史 CTR、点赞率、分享率、负反馈和已看惩罚。
+- `social`：内容分享率、评论率和用户社交关系数量。
+- `exploration`：随机探索。
+
+权重在实验配置的 `config.oasis_rec_weights` 中设置。
+
+系统也保留 `mixed` 推荐模式，用 `random`、`popularity`、`social` 和 `personalized` 信号进行消融或基线实验，其权重由 `config.rec_weights` 设置。
+
+### 5. 在线调度与个性化触达
+
+用户不会在每个时间步都在线。在线概率由用户 `activity`、`platform_habit`、`online_rate_scale` 和 `min_online_probability` 决定。
+
+在线用户实际查看的内容数在 `min_feed_size` 到 `feed_size` 之间，并由平台习惯和接受度共同影响。推荐器针对每个用户独立排序，因此同一时间步中的用户通常接收到不同内容。
+
+### 6. ABM 心智与行为
+
+普通用户使用轻量 ABM，根据用户画像、内容属性和社交信号计算：
+
+- 注意力、理解度、可信度和情绪。
+- 态度变化、记忆强度和行动意图。
+- 点击、点赞、评论、分享、关注、负反馈和停留时长。
+
+`quality`、`novelty`、`credibility` 和 `controversy` 等内容参数主要服务于 ABM 心智和行为模型；在 `mixed` 推荐模式下，部分参数也会参与推荐。
+
+### 7. EvalAgent-like LLM-user
+
+启用 LLM-user 后，被选中的在线 micro users 会逐条处理推荐流。LLM 输入包括：
+
+- 用户画像和当前状态。
+- 检索到的短期、长期记忆。
+- 内容原始标题文本。
+- 当前平台社交信号。
+
+LLM 不会收到 `quality`、`novelty`、`credibility`、`controversy` 等隐藏评分。它返回点击或跳过、互动行为、心智评价和记忆更新。
+
+当 API 调用失败、结果不可解析或超过 `max_calls_per_run` 时，系统自动回退到 ABM。LLM 接口通过[官方 OpenAI Python SDK](https://github.com/openai/openai-python)调用 OpenAI-compatible Chat Completions API，并支持配置 `base_url`、模型和超时时间。
+
+### 8. 心智、行为和反馈闭环
+
+每次内容触达都会更新：
+
+- 内容曝光、点击、点赞、评论、分享、关注和负反馈统计。
+- 用户对内容主题的信念。
+- 用户信任、接受度和近期记忆。
+- 推荐器下一时间步使用的热度、交互轨迹和社交信号。
+
+因此当前版本已经形成跨时间步闭环，而不是相互独立的静态用户问卷。
+
+### 9. 结果分析
+
+单次实验结果包括：
+
+- 曝光、点击、CTR、点赞率、评论率、分享率和负反馈率。
+- 注意力、可信度、态度变化和情绪。
+- 每时间步在线人数、平均推荐流长度、曝光和互动。
+- 各用户分群的触达、CTR 和分享率。
+- 高影响用户和高贡献用户分群。
+- 信念、信任、记忆和行为强度变化。
+- 规则生成的优化建议。
+- 可选的 LLM 中文复盘和任务内容排名。
+
+完整结果写入 JSON；使用 `--progress` 时，终端实时显示精简进度和关键指标。
+
+### 10. 对比实验、Batch 和真实指标验证
+
+系统支持：
+
+- 推荐策略对比。
+- 内容版本对比。
+- 内容与策略笛卡尔积对比。
+- 多随机种子重复运行和均值、标准差统计。
+- Batch 任务级并行、参数矩阵、失败隔离和 dry-run。
+- 自动生成 JSON manifest 和 Markdown 汇总报告。
+- 将预测结果与真实观测指标比较，输出误差、容差通过情况和校准方向。
+
+Batch 的 `max_workers` 控制多个独立实验任务的并发；实验中的 `parallel_workers` 控制单个时间步内用户反应的并发，两者彼此独立。
+
+## 三、运行环境与依赖
+
+### Python 版本
+
+- Python `>=3.10`
+- conda 环境名称：`simuplatform`
+
+### Python 包依赖
+
+当前项目的直接运行依赖为官方 OpenAI Python SDK：
+
+```toml
+dependencies = [
+    "openai>=1.0.0,<3.0.0",
+]
+```
+
+OpenAI SDK 的 `httpx`、`pydantic` 等传递依赖会由 pip 自动安装，不需要逐项手动维护。`setuptools>=68` 用于构建或可编辑安装。
+
+推荐直接使用仓库根目录的 `environment.yml` 创建环境：
+
+```cmd
+conda env create -f environment.yml
+conda activate simuplatform
+```
+
+如果环境已经存在，可以更新依赖：
+
+```cmd
+conda env update -n simuplatform -f environment.yml --prune
+```
+
+也可以在任意 Python `>=3.10` 环境中通过 pip 安装项目及依赖：
+
+```cmd
+python -m pip install -e recspreadsim
+```
+
+### 本地参考数据
+
+以下目录已被 Git 忽略，不会推送到项目仓库：
+
+```text
+EvalAgent/
+oasis/
+RECOSim/
+SocioVerse/
+```
+
+内置合成用户 demo 不依赖这些目录。使用 `demo_experiment.json` 的 SocioVerse 用户池或品牌活动的 OASIS 内容时，需要在仓库根目录准备对应数据。
+
+## 四、代码运行指令
+
+以下命令均从仓库根目录执行。除环境变量设置外，后续命令统一使用 `/` 作为路径分隔符，可同时用于 Windows 和 Linux。
+
+### 1. 初始化 Windows CMD 环境
+
+```cmd
+conda activate simuplatform
+chcp 65001
+set PYTHONUTF8=1
+set PYTHONIOENCODING=utf-8
+set PYTHONPATH=recspreadsim\src
+```
+
+### 2. 初始化 Linux Bash 环境
+
+```bash
+conda activate simuplatform
+export PYTHONUTF8=1
+export PYTHONIOENCODING=utf-8
+export PYTHONPATH=recspreadsim/src
+```
+
+每次打开新终端都需要重新设置环境变量；如果已经执行 `python -m pip install -e recspreadsim`，则可以省略 `PYTHONPATH`。
+
+### 3. 运行无外部数据的内置 demo
+
+```bash
+python -m recspreadsim --demo --progress --output recspreadsim/runs/demo_result.json
+```
+
+该命令使用合成用户池，适合验证环境和核心闭环。
+
+### 4. 运行单次实验
+
+```bash
+python -m recspreadsim --experiment recspreadsim/examples/demo_experiment.json --progress --output recspreadsim/runs/demo_experiment_result.json
+```
+
+`demo_experiment.json` 默认使用 `SocioVerse/sample_pool_eco`。也可以覆盖用户池：
+
+```bash
+python -m recspreadsim --experiment recspreadsim/examples/demo_experiment.json --user-pool recspreadsim/examples/sample_user_pool.jsonl --progress --output recspreadsim/runs/file_pool_result.json
+```
+
+### 5. 在命令行覆盖实验规模
+
+```bash
+python -m recspreadsim --experiment recspreadsim/examples/demo_experiment.json --steps 3 --total-users 100 --llm-user-count 8 --feed-size 5 --parallel-workers 8 --progress --output recspreadsim/runs/scaled_result.json
+```
+
+常用覆盖项：
+
+- `--steps`：时间步数。
+- `--total-users`：参与闭环的总用户数。
+- `--llm-user-count`：micro users 数量。
+- `--feed-size`、`--min-feed-size`：推荐流长度范围。
+- `--parallel-workers`：单时间步用户反应并发数。
+- `--online-rate-scale`：整体在线概率缩放。
+- `--recommender-mode oasis_like|mixed`：推荐模式。
+
+### 6. 启用 LLM-user
+
+Windows CMD 设置 API 密钥：
+
+```cmd
+set RECSPREADSIM_LLM_API_KEY=你的API密钥
+```
+
+Linux Bash 设置 API 密钥：
+
+```bash
+export RECSPREADSIM_LLM_API_KEY=你的API密钥
+```
+
+两种系统使用相同的运行命令：
+
+```bash
+python -m recspreadsim --experiment recspreadsim/examples/demo_experiment.json --enable-llm-users --llm-base-url https://aihubmix.com/v1 --llm-model qwen3-next-80b-a3b-instruct --llm-max-calls 48 --progress --output recspreadsim/runs/llm_user_result.json
+```
+
+API 密钥只放在环境变量中，不要写入 JSON 或提交到 Git。当前 LLM 请求由 OpenAI SDK 发送；`--llm-base-url` 可指向兼容 OpenAI Chat Completions 的服务。
+
+### 7. 运行单目标品牌内容活动
+
+需要本地 `oasis/data`、有效的 LLM API，并先按上一节设置 API 密钥：
+
+```bash
+python -m recspreadsim --experiment recspreadsim/examples/brand_marketing_campaign.json --progress --output recspreadsim/runs/brand_campaign_result.json
+```
+
+可在命令行覆盖生成内容数和 OASIS 背景内容数：
+
+```bash
+python -m recspreadsim --experiment recspreadsim/examples/brand_marketing_campaign.json --task-content-count 5 --oasis-content-count 80 --progress --output recspreadsim/runs/brand_campaign_result.json
+```
+
+### 8. 运行对比实验
+
+推荐策略对比：
+
+```bash
+python -m recspreadsim --experiment recspreadsim/examples/demo_experiment.json --compare-strategies --replicates 3 --report --output recspreadsim/runs/strategy_comparison.json
+```
+
+内容对比：
+
+```bash
+python -m recspreadsim --experiment recspreadsim/examples/demo_experiment.json --compare-content --replicates 3 --report --output recspreadsim/runs/content_comparison.json
+```
+
+内容与策略网格对比：
+
+```bash
+python -m recspreadsim --experiment recspreadsim/examples/demo_experiment.json --compare-grid --replicates 3 --report --markdown-report recspreadsim/runs/grid_report.md --output recspreadsim/runs/grid_comparison.json
+```
+
+### 9. Batch 预检查与运行
+
+先展开任务、检查路径和估算 LLM 调用量，不运行仿真：
+
+```bash
+python -m recspreadsim --batch recspreadsim/examples/batch_eco_smoke.json --batch-dry-run --progress --batch-plan-output recspreadsim/runs/batch_plan.json
+```
+
+正式运行：
+
+```bash
+python -m recspreadsim --batch recspreadsim/examples/batch_eco_smoke.json --progress
+```
+
+Batch 会写入每个任务的 JSON、`manifest.json`、验证结果和可选 Markdown 汇总。
+
+### 10. 验证预测结果
+
+```bash
+python -m recspreadsim --validate recspreadsim/examples/observed_case_eco_template.json --prediction recspreadsim/runs/demo_experiment_result.json --validation-output recspreadsim/runs/validation.json
+```
+
+汇总多个验证结果：
+
+```bash
+python -m recspreadsim --validation-suite recspreadsim/runs/validation.json --validation-suite-output recspreadsim/runs/validation_suite.json
+```
+
+### 11. 运行测试
+
+```bash
+python -m unittest discover -s recspreadsim/tests -p test_simulation.py
+```
+
+确认 OpenAI SDK 版本：
+
+```bash
+python -c "import openai; print(openai.__version__)"
+```
+
+## 五、实验结果与终端输出
+
+指定 `--output` 后，完整 JSON 只写入文件，终端显示保存路径和精简指标，避免重复打印大段结果。
+
+需要同时向标准输出打印完整 JSON 时使用：
+
+```bash
+python -m recspreadsim --demo --output recspreadsim/runs/demo_result.json --print-json
+```
+
+核心结果字段包括：
+
+- `target_metrics`
+- `cognitive_summary`
+- `timeline`
+- `segment_metrics`
+- `influence_summary`
+- `user_impact_summary`
+- `optimization_suggestions`
+- `user_pool_summary`
+- `population_summary`
+- `llm_summary`
+- `tracked_content_summary`
+
+## 六、项目结构
+
+```text
+recspreadsim/
+├─ examples/                  实验、Batch 和验证配置
+├─ src/recspreadsim/
+│  ├─ platform.py            单次仿真主循环与两阶段并行执行
+│  ├─ user_pool.py           用户池读取、抽样和平台校准
+│  ├─ recommender.py         OASIS-like 与 mixed 推荐器
+│  ├─ mind.py                ABM 心智和行为模型
+│  ├─ llm_user.py            EvalAgent-like LLM-user 与记忆
+│  ├─ feedback.py            用户持久状态反馈
+│  ├─ analysis.py            传播、心智、分群和影响分析
+│  ├─ campaign.py            单目标任务内容生成与结果复盘
+│  ├─ content_pool.py        OASIS 内容读取与多样化采样
+│  ├─ experiment.py          实验规格和对比实验
+│  ├─ batch.py               Batch 编排、预检查和 manifest
+│  ├─ validation.py          真实观测指标验证与校准提示
+│  ├─ reporting.py           JSON 和 Markdown 报告
+│  ├─ progress.py            终端实时进度
+│  └─ cli.py                 命令行入口
+├─ tests/
+│  └─ test_simulation.py
+└─ pyproject.toml
+```
+
+## 七、当前能力边界
+
+- 推荐器是 OASIS-inspired 本地代理实现，并非直接运行 OASIS 原始引擎。
+- 文本相似度目前是 token cosine，不是真实 embedding 模型。
+- 社交反馈使用聚合互动率和关系数量，不会逐条模拟好友转发链。
+- 分享会影响后续推荐，但不会生成新的用户帖子或评论文本。
+- SocioVerse 属性转换和平台校准目前使用启发式规则。
+- 当前内容输入以文本标题为主，尚未建模图片、视频和音频理解。
+- 在线网页抓取和 Appium 运行模式已经回退，当前版本只运行离线内容池。
+
+这些边界使当前版本适合进行方法验证、参数比较、实验编排和系统迭代；在用于真实平台预测前，还需要结合真实案例持续校准推荐、行为和用户状态参数。
