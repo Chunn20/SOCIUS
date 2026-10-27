@@ -1,0 +1,2 @@
+[console_scripts]
+recspreadsim = recspreadsim.cli:main
