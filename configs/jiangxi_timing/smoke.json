@@ -1,0 +1,16 @@
+{
+  "base_config": "configs/jiangxi/smoke.json",
+  "n_users": 3,
+  "n_steps": 4,
+  "early_step": 2,
+  "late_step": 3,
+  "assessment_steps": [0, 1, 2, 3, 4],
+  "seed": 42,
+  "require_read": false,
+  "user_source": "observed",
+  "users_path": "data/jiangxi_timing/real_users.jsonl",
+  "observed_scale_path": "metrics/dibao_observed_users.json",
+  "supplemental_scale_path": "metrics/jiangxi_announcement.json",
+  "materials_dir": "data/jiangxi_timing",
+  "results_dir": "results/jiangxi_timing/smoke"
+}

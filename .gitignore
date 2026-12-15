@@ -8,3 +8,11 @@ __pycache__/
 backups/
 tmp/
 *.log
+
+# Research workspace local sources and generated artifacts
+/data/
+/results/
+**/case-library/
+.DS_Store
+*.pem
+*.key

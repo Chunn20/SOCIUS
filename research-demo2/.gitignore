@@ -1,0 +1,5 @@
+.DS_Store
+__pycache__/
+web/case-library/
+*.pyc
+.env

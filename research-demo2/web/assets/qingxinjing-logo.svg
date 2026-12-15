@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">青境 SocialSim · 共生之镜</title>
+  <desc id="desc">开放的圆形镜面中，青年圆点与智能菱形通过相交双弧连接。</desc>
+  <rect width="64" height="64" rx="17" fill="#A94227"/>
+  <path d="M47.1 15.6A22.3 22.3 0 1 0 48.4 47.1" stroke="#FFF9EB" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M17.5 41.5c0-10.2 16.5-10.2 16.5 0m-4 0c0-10.2 16.5-10.2 16.5 0" stroke="#FFF9EB" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="25.5" cy="25" r="3.5" fill="#FFF9EB"/>
+  <rect x="38.4" y="20.3" width="6.6" height="6.6" rx="1.3" transform="rotate(45 38.4 20.3)" fill="#FFF9EB"/>
+  <path d="m47 46 6 6" stroke="#FFF9EB" stroke-width="3.2" stroke-linecap="round"/>
+</svg>

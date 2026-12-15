@@ -1,0 +1,82 @@
+/* Integrated analytical cards: one reading path, one consistent measurement system. */
+.socialsim-workspace .metric-main>.qj-metric-overview:first-child{padding:20px 24px 0;overflow:hidden}
+.socialsim-workspace .qj-metric-summary{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:20px}
+.socialsim-workspace .qj-metric-summary h2{margin:3px 0 6px;font-size:24px;line-height:32px}
+.socialsim-workspace .qj-metric-summary .eyebrow{margin:0;font-size:11px;letter-spacing:.08em}
+.socialsim-workspace .qj-scale-description{font-size:12px;line-height:20px;color:var(--muted);margin:0}
+.socialsim-workspace .qj-metric-controls{display:flex;flex-direction:row;align-items:center;gap:16px;flex:0 0 auto;margin-left:auto}
+.socialsim-workspace .qj-metric-controls label{display:flex;align-items:center;gap:10px;font-size:12px;white-space:nowrap}
+.socialsim-workspace .qj-metric-controls select{min-width:94px;width:auto;min-height:36px;height:36px;padding:5px 26px 5px 12px;font-size:13px}
+.socialsim-workspace .qj-metric-stats{gap:0;margin:20px -24px 0;border-top:1px solid #e8ede6;background:#f8faf7}
+.socialsim-workspace .qj-metric-stats .stat{padding:12px 20px 14px;gap:0;border:0;border-radius:0;background:transparent;min-height:0;box-shadow:none;position:relative}
+.socialsim-workspace .qj-metric-stats .stat+.stat:before{content:'';position:absolute;left:0;top:20px;bottom:20px;width:1px;background:#e0e8dd}
+.socialsim-workspace .qj-metric-stats .stat>strong{font-size:30px;line-height:38px;margin:3px 0 2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.socialsim-workspace .qj-metric-stats .stat>small{font-size:12px;line-height:18px}
+.socialsim-workspace .qj-metric-stats .stat>span{font-size:11px;line-height:17px}
+.socialsim-workspace .qj-metric-stats .stat strong small{font-size:11px;font-weight:400}
+.socialsim-workspace .qj-mindset-visual{container-type:inline-size;container-name:analysis;padding:24px}
+.socialsim-workspace .qj-analysis-grid{display:grid;grid-template-columns:minmax(0,1fr) 204px;gap:24px}
+.socialsim-workspace .qj-analysis-grid>*{min-width:0}
+.socialsim-workspace .qj-analysis-grid .panel-head{margin-bottom:18px;align-items:flex-start;gap:8px}
+.socialsim-workspace .qj-analysis-grid .panel-head h2{font-size:20px;line-height:28px;margin:0}
+.socialsim-workspace .qj-analysis-grid .panel-head p{font-size:12px;line-height:18px;margin:4px 0 0}
+.socialsim-workspace .qj-analysis-grid .panel-head .btn{padding:4px 0;min-height:28px;font-size:12px;white-space:nowrap}
+.socialsim-workspace .qj-distribution-area{padding-left:24px;border-left:1px solid #e5ebe2}
+.socialsim-workspace .qj-chart-caption{font-size:12px;line-height:20px;color:var(--muted);margin:16px 0 0;max-width:48em}
+.socialsim-workspace .qj-distribution{min-width:0}
+.socialsim-workspace .qj-dist-ring{width:160px;max-width:100%;margin:-6px auto 12px}
+.socialsim-workspace .qj-dist-ring svg{display:block;width:100%;height:auto;overflow:visible}
+.socialsim-workspace .qj-dist-segment{cursor:pointer;transition:opacity .15s ease}
+.socialsim-workspace .qj-dist-levels{display:grid;gap:2px}
+.socialsim-workspace .qj-dist-choice{display:grid;grid-template-columns:10px 1fr 42px 36px;gap:8px;align-items:center;padding:9px 8px;border:1px solid transparent;border-radius:8px;min-height:38px;background:transparent;color:#173c2e;text-align:left;font-family:inherit;font-size:12px;line-height:18px;cursor:pointer}
+.socialsim-workspace .qj-dist-choice i{width:8px;height:8px;border-radius:50%;outline:1px solid #8da59755}
+.socialsim-workspace .qj-dist-choice b{text-align:right;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.socialsim-workspace .qj-dist-choice small{font-size:11px;text-align:right;white-space:nowrap;color:var(--muted)}
+.socialsim-workspace .qj-dist-choice[aria-pressed="true"]{background:#f0f5ee;border-color:#dfe9da}
+.socialsim-workspace .qj-dist-choice:focus-visible{outline:2px solid #477a84;outline-offset:2px}
+.socialsim-workspace .qj-dist-anchor{display:grid;gap:4px;border-top:1px solid #e5ebe2;margin-top:12px;padding-top:12px;min-height:56px}
+.socialsim-workspace .qj-dist-anchor b{font-size:12px;line-height:18px}
+.socialsim-workspace .qj-dist-anchor span{font-size:12px;line-height:18px;color:var(--muted)}
+.socialsim-workspace .qj-individual-panel #metric-user{max-width:180px;width:auto}
+.socialsim-workspace .qj-individual-content{display:grid;grid-template-columns:minmax(0,1fr) 148px;gap:28px;align-items:center}
+.socialsim-workspace .qj-individual-content>div{min-width:0}
+.socialsim-workspace .qj-individual-facts{display:grid;gap:16px;border-left:1px solid #e5ebe2;padding-left:24px}
+.socialsim-workspace .qj-individual-facts>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.socialsim-workspace .qj-individual-facts span{font-size:12px;color:var(--muted);white-space:nowrap}
+.socialsim-workspace .qj-individual-facts b{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.socialsim-workspace .qj-individual-facts .btn{font-size:12px;padding:7px 9px;min-height:36px}
+.socialsim-workspace .qj-compare-visual .compare-values{gap:0;border-top:1px solid #e4ebe0;padding-top:20px}
+.socialsim-workspace .qj-compare-visual .compare-values .compare-control{border:0;border-radius:0;background:transparent;padding:0 24px;position:relative}
+.socialsim-workspace .qj-compare-visual .compare-values .compare-control:before{content:'';position:absolute;left:0;top:2px;bottom:2px;width:3px;border-radius:2px;background:var(--scenario-color)}
+.socialsim-workspace .qj-compare-visual .compare-values h3{font-size:15px;line-height:22px;margin:7px 0 12px}
+.socialsim-workspace .qj-compare-visual .comparison-value{font-size:34px;line-height:42px}
+.socialsim-workspace .qj-compare-visual .compare-values .note{font-size:12px;line-height:22px}
+@container analysis (max-width:590px){
+ .socialsim-workspace .qj-analysis-grid{grid-template-columns:1fr}
+ .socialsim-workspace .qj-distribution-area{padding:20px 0 0;border-left:0;border-top:1px solid #e5ebe2}
+ .socialsim-workspace .qj-distribution{display:grid;grid-template-columns:minmax(120px,.85fr) minmax(170px,1fr);gap:8px 20px;align-items:center}
+ .socialsim-workspace .qj-dist-ring{width:180px;margin:0 auto}
+ .socialsim-workspace .qj-dist-anchor{grid-column:1/-1}
+}
+@media(max-width:620px){
+ .socialsim-workspace .metric-main>.qj-metric-overview:first-child{padding:18px 16px 0}
+ .socialsim-workspace .qj-metric-summary{display:block}
+ .socialsim-workspace .qj-metric-summary h2{font-size:22px;line-height:30px}
+ .socialsim-workspace .qj-metric-controls{flex-direction:row;justify-content:space-between;margin-top:16px;align-items:center}
+ .socialsim-workspace .qj-metric-stats{margin:16px -16px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .socialsim-workspace .qj-metric-stats .stat{padding:14px 16px}
+ .socialsim-workspace .qj-metric-stats .stat:nth-child(3):before{display:none}
+ .socialsim-workspace .qj-metric-stats .stat:nth-child(n+3){border-top:1px solid #e4ebe0}
+ .socialsim-workspace .qj-mindset-visual{padding:18px 16px}
+ .socialsim-workspace .qj-distribution{grid-template-columns:1fr}
+ .socialsim-workspace .qj-dist-ring{width:180px}
+ .socialsim-workspace .qj-dist-choice{min-height:44px;font-size:14px;grid-template-columns:10px 1fr 48px 44px}
+ .socialsim-workspace .qj-dist-choice b{font-size:14px}
+ .socialsim-workspace .qj-dist-choice small{font-size:12px}
+ .socialsim-workspace .qj-individual-content{grid-template-columns:1fr;gap:20px}
+ .socialsim-workspace .qj-individual-facts{border-left:0;border-top:1px solid #e5ebe2;padding:16px 0 0;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+ .socialsim-workspace .qj-individual-facts>div{display:grid;gap:6px}
+ .socialsim-workspace .qj-individual-facts .btn{grid-column:1/-1;justify-self:start}
+ .socialsim-workspace .qj-compare-visual .compare-values{gap:24px}
+}
+@media(prefers-reduced-motion:reduce){.socialsim-workspace .qj-dist-segment{transition:none}}

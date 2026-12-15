@@ -1,0 +1,34 @@
+/* Near-white workspace surfaces; keep Qingjing's ink, data colors and primary action. */
+body.socialsim-workspace{
+ --bg:#fbfcfa;--surface:#ffffff;--raised:#f6f8f3;--edge:#e1e7df;
+ background:var(--bg);
+}
+.socialsim-workspace .side{background:#f8faf7;border-color:var(--edge)}
+.socialsim-workspace .topbar{background:#ffffff;border-color:var(--edge)}
+.socialsim-workspace :is(.panel,.stat,.run-card,.compare-control,.flow-node,.sp-setup-tab){border-color:var(--edge)}
+.socialsim-workspace :is(.panel.soft,.compare-control,.flow-node){background:#f9fbf7}
+.socialsim-workspace [data-page="home"] .hero-panel>div:first-child{background:linear-gradient(115deg,#f6f9f2,#ffffff);border-color:var(--edge)}
+.socialsim-workspace .run-card{background:#ffffff}
+.socialsim-workspace .run-card.active{background:#f5f9f0;border-color:#d2dfc8}
+.socialsim-workspace :is(.nav-link:hover,.flow-node:hover,.metric-item:hover,.sp-setup-tab:hover){background:#f1f6ed}
+.socialsim-workspace :is(.nav-link.active,.sp-setup-tab.active,.metric-item.active,.sp-user-buttons button.selected){background:#eef4e8;border-color:#d2dfc8}
+.socialsim-workspace .btn:not(.primary):not(.ghost):not(.text){background:#f1f6ec;border-color:#d7e2d0}
+.socialsim-workspace .btn:not(.primary):hover{background:#eaf2e3;border-color:#c3d3b9}
+.socialsim-workspace :is(.badge,.tag,.chip):not(.gold):not(.warning):not(.cyan):not(.danger):not(.muted){background:#f1f6eb;border-color:#dce6d6}
+.socialsim-workspace :is(input,select,textarea){background:#fdfefb;border-color:var(--edge)}
+.socialsim-workspace :is(.tabs,.sp-advanced){background:#f9fbf7;border-color:var(--edge)}
+.socialsim-workspace :is(.tabs button.active,.tabs button[aria-selected=true],.rp-phase.active){background:#eef4e8}
+.socialsim-workspace .rp-phase.active{border-color:#c4d4b9}
+.socialsim-workspace .rp-phase:hover{background:#f2f6ee}
+.socialsim-workspace .data-table th{background:#f6f9f2}
+.socialsim-workspace :is(.data-table tbody tr:hover,.rp-event:hover,.rp-assess-row:hover,.rp-log-files button:hover){background:#f5f9f1}
+.socialsim-workspace :is(pre,.rp-json){background:#f9fbf7;border-color:var(--edge)}
+.socialsim-workspace :is(.connection-state,.fixed-source){background:#f4f8ef;border-color:var(--edge)}
+.socialsim-workspace .sp-user-buttons button{background:#f9fbf7;border-color:var(--edge)}
+.socialsim-workspace .sp-person-avatar{background:#f0f5ea;border-color:#c3d3b9}
+.socialsim-workspace :is(.meter,.sp-demo-bars>div>i){background:#edf3e7}
+.socialsim-workspace :is(.rp-message,.rp-memory){background:#fcfdfb;border-color:var(--edge)}
+.socialsim-workspace .rp-message.system{background:transparent}
+.socialsim-workspace :is(.rp-coding span,.rp-event-symbol){background:#f1f6ec}
+.socialsim-workspace #toast{background:#f0f5e9;border-color:#d4dfca}
+.socialsim-workspace .platform-home{white-space:nowrap}

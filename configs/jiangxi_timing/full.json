@@ -1,0 +1,19 @@
+{
+  "base_config": "configs/jiangxi/full.json",
+  "n_users": 50,
+  "n_steps": 12,
+  "early_step": 4,
+  "late_step": 8,
+  "assessment_steps": [0, 3, 4, 7, 8, 11, 12],
+  "seed": 42,
+  "concurrency": 8,
+  "max_tokens": 12000,
+  "recommendation_count": 1,
+  "require_read": false,
+  "user_source": "observed",
+  "users_path": "data/jiangxi_timing/real_users.jsonl",
+  "observed_scale_path": "metrics/dibao_observed_users.json",
+  "supplemental_scale_path": "metrics/jiangxi_announcement.json",
+  "materials_dir": "data/jiangxi_timing",
+  "results_dir": "results/jiangxi_timing/full"
+}

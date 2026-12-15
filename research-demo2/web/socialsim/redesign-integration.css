@@ -1,0 +1,53 @@
+/* Fit the supplied chart components to the existing analytical cards. */
+.socialsim-workspace .qj-analysis-grid{grid-template-columns:minmax(0,1fr) 256px;gap:20px}
+.socialsim-workspace .qj-distribution-area{padding-left:20px}
+.socialsim-workspace .qj-dist-rd{grid-template-columns:1fr;gap:12px}
+.socialsim-workspace .qj-dist-rd-ring{width:180px;max-width:100%;margin:0 auto}
+.socialsim-workspace .qj-dist-rd-center-value{font-size:40px;font-weight:650}
+.socialsim-workspace .qj-dist-rd-center-label{font-size:17px}
+.socialsim-workspace .qj-dist-rd-center-total{font-size:16px;fill:#66796c}
+.socialsim-workspace .qj-dist-rd-row{grid-template-columns:8px minmax(48px,1fr) 32px 34px 28px;gap:6px;padding:8px 4px;min-width:0}
+.socialsim-workspace .qj-dist-rd-dot{width:8px;height:8px}
+.socialsim-workspace .qj-dist-rd-name b{font-size:14px;font-weight:600}
+.socialsim-workspace .qj-dist-rd-name small{font-size:12px;color:#64776a}
+.socialsim-workspace .qj-dist-rd-count{font-size:12px;color:#64776a}
+.socialsim-workspace .qj-dist-rd-track{display:block}
+.socialsim-workspace .qj-chart-rd .qj-rd-label{font-size:14px;font-weight:600}
+.socialsim-workspace .qj-chart-rd .qj-rd-name{white-space:nowrap}
+.socialsim-workspace .qj-chart-rd .qj-rd-step{line-height:22px;white-space:nowrap}
+.socialsim-workspace .qj-chart-rd .qj-rd-axis-y,
+.socialsim-workspace .qj-chart-rd .qj-rd-axis-x,
+.socialsim-workspace .qj-chart-rd .qj-rd-baseline-label{font-size:12px;fill:#64776a}
+.socialsim-workspace .qj-chart-rd .qj-rd-svg:focus-visible{outline-offset:-3px}
+.socialsim-workspace .qj-chart-rd .qj-rd-reset{min-height:30px}
+.socialsim-workspace .qj-chart-rd .qj-rd-chip{font-size:12px;line-height:18px}
+.socialsim-workspace .qj-individual-content .qj-rd-plot{margin-bottom:4px}
+.socialsim-workspace .qj-compare-visual .qj-chart-rd{margin-top:16px}
+@container analysis (max-width:620px){
+ .socialsim-workspace .qj-analysis-grid{grid-template-columns:1fr}
+ .socialsim-workspace .qj-distribution-area{padding:20px 0 0;border-left:0;border-top:1px solid #e5ebe2}
+ .socialsim-workspace .qj-dist-rd{grid-template-columns:180px minmax(0,1fr);gap:24px}
+}
+@container analysis (max-width:420px){
+ .socialsim-workspace .qj-dist-rd{grid-template-columns:1fr;gap:12px}
+ .socialsim-workspace .qj-dist-rd-row{grid-template-columns:8px minmax(60px,1fr) minmax(32px,.7fr) 38px 32px;gap:8px;padding:9px 6px}
+}
+@media(max-width:620px){
+ .socialsim-workspace .qj-chart-rd .qj-rd-chip,
+ .socialsim-workspace .qj-chart-rd .qj-rd-reset{min-height:44px}
+ .socialsim-workspace .qj-chart-rd .qj-rd-heading{gap:6px 10px}
+}
+
+/* Pre/post questionnaire: preserve full statements and consistent row height. */
+.socialsim-workspace .metric-catalog .metric-scope{font-size:13px;line-height:22px;margin:6px 0 12px;color:var(--muted)}
+.socialsim-workspace .metric-item{grid-template-columns:30px minmax(0,1fr) 38px;column-gap:6px;padding-left:8px;padding-right:8px}
+.socialsim-workspace .metric-item>small{font-variant-numeric:tabular-nums;font-size:12px}
+.socialsim-workspace .metric-time-tag{font-size:12px;font-style:normal;color:var(--muted);margin-left:12px}
+.socialsim-workspace .qj-metric-summary>div:first-child{flex:1 1 340px;min-width:0}
+.socialsim-workspace .qj-metric-summary h2{word-break:normal;overflow-wrap:break-word;line-height:1.55}
+
+/* Display numbers stay visible and close to their statements at every width. */
+.socialsim-workspace .metric-item>small{display:block;min-width:0;font-size:12px;font-weight:600;color:var(--muted)}
+.socialsim-workspace .metric-list-inner{width:max-content;min-width:100%}
+.socialsim-workspace .metric-item>span{margin:0}
+@media(max-width:620px){.socialsim-workspace .metric-item{grid-template-columns:30px minmax(0,1fr);column-gap:6px;padding:12px 8px}.socialsim-workspace .metric-item>small{display:block}}

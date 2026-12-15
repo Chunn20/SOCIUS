@@ -1,0 +1,42 @@
+/* A focused relationship view and categorical composition, using the original cohort. */
+.socialsim-workspace .sp-network-focus{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0 8px;font-size:12px;color:#657a6a}
+.socialsim-workspace .sp-focus-person{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:#234e3a;white-space:nowrap}
+.socialsim-workspace .sp-focus-person>i{width:7px;height:7px;border-radius:50%;background:#234e3a}
+.socialsim-workspace .sp-focus-person small{font-size:12px;font-weight:400;color:#718174;margin-left:3px}
+.socialsim-workspace .sp-network-focus>span:last-child{white-space:nowrap}
+.socialsim-workspace .sp-network-focus b{font-weight:600;color:#234e3a;font-variant-numeric:tabular-nums}
+.socialsim-workspace .sp-network-stage{background:#f9fbf7;border:1px solid #edf1e9;border-radius:18px;overflow:hidden;margin-top:6px}
+.socialsim-workspace .sp-network-radial{display:block;width:100%;max-width:100%;height:auto;max-height:none;min-height:0;margin:0;aspect-ratio:580/420}
+.socialsim-workspace .sp-network-radial .sp-node-letter{font-weight:600}
+.socialsim-workspace .sp-network-radial .sp-node-caption{fill:#8c733d}
+.socialsim-workspace .sp-network-radial .sp-network-node{outline:none}
+.socialsim-workspace .sp-network-radial .sp-network-node:hover .sp-node-core{stroke:#234e3a;stroke-width:2}
+.socialsim-workspace .sp-network-radial .sp-network-node:hover .sp-node-halo{stroke:none}
+.socialsim-workspace .sp-network-radial .sp-network-node:focus-visible .sp-node-core{stroke:#477a84;stroke-width:3}
+.socialsim-workspace .sp-network-radial .sp-network-node:focus-visible .sp-node-halo{stroke:none}
+.socialsim-workspace .sp-network-footer{margin:12px 0 24px;font-size:12px;line-height:20px}
+.socialsim-workspace .sp-network-key{font-size:12px}
+.socialsim-workspace .sp-network-key i.cyan{background:#4b8490}
+.socialsim-workspace .sp-demographic>.panel-head{margin-bottom:16px}
+.socialsim-workspace .sp-composition-total{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;font-size:12px;color:#718174;white-space:nowrap}
+.socialsim-workspace .sp-composition-total b{font-size:24px;font-weight:600;color:#234e3a;letter-spacing:-.6px}
+.socialsim-workspace .sp-composition-ribbon{display:flex;gap:3px;min-height:32px;overflow:hidden;border-radius:7px;margin-bottom:18px;background:#f0f3ed}
+.socialsim-workspace .sp-composition-ribbon>span{min-width:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:white;line-height:32px;font-variant-numeric:tabular-nums}
+.socialsim-workspace .sp-composition-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.socialsim-workspace .sp-composition-category{border:1px solid #e9eee5;border-radius:12px;padding:12px 14px;min-width:0;background:#fff}
+.socialsim-workspace .sp-category-name{display:flex;gap:8px;align-items:baseline;min-height:22px;color:#657a6a;font-size:13px;line-height:20px;overflow-wrap:anywhere}
+.socialsim-workspace .sp-category-name i{display:block;width:7px;height:7px;border-radius:2px;flex:0 0 7px;background:var(--category-color)}
+.socialsim-workspace .sp-composition-category>div{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;gap:12px;color:#657a6a;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.socialsim-workspace .sp-composition-category strong{font-size:23px;color:#234e3a;font-weight:600;letter-spacing:-.4px}
+.socialsim-workspace .sp-composition-category strong small{font-size:12px;color:#718174;font-weight:400;letter-spacing:0}
+@media(max-width:620px){
+ .socialsim-workspace .sp-network-focus{flex-wrap:wrap;padding-top:8px;gap:6px 12px}
+ .socialsim-workspace .sp-network-stage{border-radius:14px;overflow:auto}
+ .socialsim-workspace .sp-network-radial{min-width:350px}
+ .socialsim-workspace .sp-network-footer{font-size:12px;line-height:18px}
+ .socialsim-workspace .sp-composition-category{padding:12px 10px}
+ .socialsim-workspace .sp-composition-grid{gap:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .socialsim-workspace .sp-network-radial .sp-node-core{transition:fill .18s,stroke .18s}
+}
