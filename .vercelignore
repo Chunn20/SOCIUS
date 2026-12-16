@@ -1,0 +1,15 @@
+requirements.txt
+socialsim/
+scripts/
+configs/
+metrics/
+docs/
+research-demo2-round3/
+socius-observatory/qa/
+socius-observatory/serve.py
+socius-observatory/start.command
+socius-observatory/web/server.py
+data/
+archives/
+results/
+DEVELOPMENT_PROGRESS.md
