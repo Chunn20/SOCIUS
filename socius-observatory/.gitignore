@@ -1,0 +1,4 @@
+# Local captures include historical research excerpts.
+screenshots/
+*.log
+__pycache__/

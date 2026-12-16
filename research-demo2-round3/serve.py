@@ -242,6 +242,110 @@ class HistoricalArchiveStore:
         }
 
 
+def load_scales_catalog(project_root: Path):
+    specs = [
+        (
+            'job_likert_22',
+            'metrics/job_likert_with_demographic.json',
+            '青年就业、工作压力与经济心态量表（22 题）',
+            '覆盖青年求职焦虑、职场环境评价、经济预期与社会支持相关态度测量。',
+            'primary',
+        ),
+        (
+            'dibao_likert_13',
+            'metrics/dibao_likert_with_demographic.json',
+            '公共议题、社会分配与网络互动主量表（13 题）',
+            '覆盖社会分配公平感、消费观念、草根群体态度及网络暴力/动员倾向测量。',
+            'primary',
+        ),
+        (
+            'jiangxi_supplemental_4',
+            'metrics/jiangxi_announcement.json',
+            '信息核查与来源引用行为编码补充题（4 题）',
+            '基于已执行发言与实际接触证据评估 FACT（事实区分）、WAIT（等待核查）、EVID（来源引用）与 ATTACK（攻击贬损），证据不足严格返回 null。',
+            'supplemental',
+        ),
+    ]
+    scales = []
+    for sid, rel_path, title, summary, kind in specs:
+        fp = project_root / rel_path
+        if not fp.is_file():
+            continue
+        try:
+            raw = json.loads(fp.read_text(encoding='utf-8'))
+        except (OSError, json.JSONDecodeError):
+            continue
+        items = [
+            {
+                'name': it.get('name', ''),
+                'item_id': it.get('item_id'),
+                'nullable': bool(it.get('nullable', True)),
+                'options_count': len(it.get('score') or {}),
+            }
+            for it in (raw.get('items') or [])
+        ]
+        scales.append({
+            'id': sid,
+            'kind': kind,
+            'path': rel_path,
+            'title': title,
+            'summary': summary,
+            'item_count': len(items),
+            'demographic_fields': list((raw.get('demographic') or {}).keys()),
+            'items': items,
+        })
+    return {'scales': scales}
+
+
+def inspect_runtime_status(project_root: Path):
+    import os
+    key_source = 'none'
+    if os.environ.get('OPENAI_API_KEY', '').strip():
+        key_source = 'env'
+    else:
+        dotenv = project_root / '.env'
+        if dotenv.is_file():
+            try:
+                for line in dotenv.read_text(encoding='utf-8').splitlines():
+                    s = line.strip()
+                    if s and not s.startswith('#') and '=' in s:
+                        k, v = s.split('=', 1)
+                        if k.strip() == 'OPENAI_API_KEY' and v.strip().strip('"\''):
+                            key_source = 'dotenv'
+                            break
+            except OSError:
+                pass
+    defaults = {}
+    cfg_file = project_root / 'configs/default.json'
+    if cfg_file.is_file():
+        try:
+            d = json.loads(cfg_file.read_text(encoding='utf-8'))
+            defaults = {
+                'base_url': d.get('base_url', ''),
+                'synthesis_model': d.get('synthesis_model', ''),
+                'simulation_model': d.get('simulation_model', ''),
+                'assessment_model': d.get('assessment_model'),
+                'temperature': d.get('temperature', 0.7),
+                'concurrency': d.get('concurrency', 3),
+            }
+        except (OSError, json.JSONDecodeError):
+            pass
+    return {
+        'read_only_preview': True,
+        'live_llm_execution_enabled': False,
+        'python_engine_available': (project_root / 'socialsim/simulation.py').is_file(),
+        'has_backend_api_key': key_source != 'none',
+        'api_key_source': key_source,
+        'engine_defaults': defaults,
+        'engine_roles': [
+            {'role': 'assistant', 'config_key': 'assistant_model', 'engine_support': 'planned_extension', 'note': '平台实验设计协同助手（当前本地模式采用离线结构化解析，不发起外部 API 请求）'},
+            {'role': 'synthesis', 'config_key': 'synthesis_model', 'engine_support': 'native', 'note': '初始化合成与初始议题材料生成'},
+            {'role': 'simulation', 'config_key': 'simulation_model', 'engine_support': 'native', 'note': 'Agent 行为决策、LLM 推荐重排与短期/长期记忆反思（当前引擎共用 simulation_model）'},
+            {'role': 'assessment', 'config_key': 'assessment_model', 'engine_support': 'native', 'note': '独立心理与行为量表施测（留空时可跟随模拟模型或独立指定）'},
+        ],
+    }
+
+
 class ResearchHandler(PreviewHandler):
     def _static(self, parts):
         return super()._static(parts or ['research.html'])
@@ -249,11 +353,15 @@ class ResearchHandler(PreviewHandler):
     def _dispatch(self):
         if self.command in {'GET', 'HEAD'}:
             parts = self._path()
+            root = getattr(self.server, 'project_root', DEMO.parent)
+            if parts == ['api', 'v1', 'scales']:
+                return self._json(200, load_scales_catalog(root))
+            if parts == ['api', 'v1', 'runtime', 'status']:
+                return self._json(200, inspect_runtime_status(root))
             if parts == ['api', 'v1', 'samples']:
                 store = getattr(self.server, 'historical', None)
                 if store is None:
                     return self._json(200, {'pools': []})
-                root = getattr(self.server, 'project_root', DEMO.parent)
                 return self._json(200, store.sample_pools(root))
             if parts[:3] == ['api', 'v1', 'historical']:
                 store = getattr(self.server, 'historical', None)

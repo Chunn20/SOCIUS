@@ -3,8 +3,8 @@ import {e,btn,ib,icon,source,logo,avatar,dot} from './ui.mjs'
 export const groups=['无通报组','早通报组','晚通报组']
 export const palette=['#4B6B94','#2E8B78','#C26D32','#7E57B5']
 export const light=['#8FB8E8','#6ED6BE','#F2AE72','#C4A3EE']
-export const origins={demo:'规则合成演示',historical:'历史真实实验',remote:'后端记录',imported:'目录导入记录'}
-export const nav=[['home','实验工作台','grid'],['samples','样本库','data'],['design','实验设计','design'],['studio','模拟控制室','studio'],['analysis','实验分析','chart']]
+export const origins={demo:'结构预演草稿',historical:'历史真实实验',remote:'后端记录',imported:'目录导入记录'}
+export const nav=[['home','研究工作台','grid'],['samples','样本库','data'],['design','实验设计','design'],['studio','模拟控制室','studio'],['analysis','实验分析','chart']]
 export function group(r){return groups[['none','early','late'].indexOf(r.groupId)]||r.label||r.id}
 export const T=t=>'T'+t
 export const frame=(s,i=s.group,t=s.t)=>at(s.runs[i],t)
@@ -126,7 +126,7 @@ export function header(s){
  const dark=s.page==='studio'&&hasRuns
  const navHtml=`<nav>${nav.map(([k,l,i])=>btn('go:'+k,l,i,s.page===k?'quiet selected':'quiet')).join('')}</nav>`
  return `<header class="mainbar">${logo}${navHtml}<div class="grow"></div>${dark?`${source(s.runs[0].mode)}<span class="runStatus">${dot(s.play?'#78e5c1':'#95959F')} ${s.play?'回放中':'暂停'}　<b>T${s.t}</b> / ${max(s)}</span>${btn('sources','切换实验','layers','quiet')}${ib('full','全屏 / 退出','expand')}`:
- `${btn('sources','运行记录','layers','quiet')}${ib('help','数据与操作说明','help')}`}</header>`
+ `${btn('openRuntime','模型与环境','design','quiet')}${btn('sources','运行记录','layers','quiet')}${ib('help','数据与操作说明','help')}`}</header>`
 }
 
 export function experimentGate(s,targetPage='studio'){
@@ -141,7 +141,7 @@ export function experimentGate(s,targetPage='studio'){
   {case_id:'jiangxi',title:'江西公共事件 · 官方通报时机实验',question:'官方通报在早（T4）、晚（T8）与无通报条件下如何改变讨论演化、来源引用（EVID）与转发传播？',provenance:{model:'deepseek-v4.1-flash',n_users:50,n_steps:12}},
   {case_id:'employment',title:'青年求职困境与社会支持 · 2×2 因子模拟实验',question:'在线社区的信息支持（INFO）与情感支持（EMO）如何影响不同求职困境青年的焦虑与自我效能？',provenance:{model:'deepseek/deepseek-v4.1-flash',n_users:50,n_steps:12}}
  ]
- const userEntries=(s.entries||[]).filter(x=>x&&x.id!=='case')
+ const userProjects=s.projects||[]
  return `<div class="scroll grow gateWrap"><div class="gateBox">
   <p class="eyebrow">${isAnalysis?'EXPERIMENT ANALYTICS':'SIMULATION STUDIO'}</p>
   <h1>${title}</h1>
@@ -162,8 +162,8 @@ export function experimentGate(s,targetPage='studio'){
    </div>
   </div>
   <div class="gateSection">
-   <div class="spread gateSecHead"><h2>研究者本地实验记录</h2>${btn('new','创建自定义实验','plus','link')}</div>
-   ${userEntries.length?`<div class="gateList">${userEntries.map(x=>`<div class="spread gateRow"><div><b>${e(x.c.title)}</b><small>　${x.c.n} 人 · T0–T${x.c.steps} · 本地预演草稿</small></div>${btn((isAnalysis?'openAnalysis:':'open:')+x.id,isAnalysis?'查看分析':'进入控制室','arrow','btn')}</div>`).join('')}</div>`:`<div class="gateEmpty"><span>尚无自定义本地运行记录。</span>${btn('go:home','返回实验工作台','grid','quiet')}</div>`}
+   <div class="spread gateSecHead"><h2>我的研究项目（结构预演）</h2>${btn('newProject','新建社会模拟实验','plus','link')}</div>
+   ${userProjects.length?`<div class="gateList">${userProjects.map(p=>`<div class="spread gateRow"><div><b>${e(p.title)}</b><small>　${p.n_users} 人 · T0–T${p.n_steps} · 本地结构预演</small></div><div class="row">${btn('editProject:'+code(p.id),'编辑方案','edit','quiet')}${btn((isAnalysis?'previewProjectAnalysis:':'previewProject:')+code(p.id),isAnalysis?'结构预演分析':'进入结构预演','arrow','btn')}</div></div>`).join('')}</div>`:`<div class="gateEmpty"><span>尚无自定义研究项目。</span>${btn('go:home','返回研究工作台','grid','quiet')}</div>`}
   </div>
  </div></div>`
 }

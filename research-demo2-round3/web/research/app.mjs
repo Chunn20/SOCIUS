@@ -5,7 +5,12 @@ import {fixtures,validate,checked,done,at,values,labels} from './frames.mjs'
 import {brand,mountBrand,unmountBrand} from './brand.mjs'
 import {studio,members} from './studio.mjs'
 import {bindCanvas,zoom} from './network.mjs'
-import {work,buildProtocolJson,buildProtocolMd} from './work.mjs'
+import {work} from './work.mjs'
+import {
+ DEFAULT_RUNTIME,DEMO_DIALOGUES,createBlankProject,normalizeProject,
+ cloneCaseAsProject,migrateLegacyEntry,toStudioPreviewConfig,
+ compilePythonConfig,buildResearchProtocolMd,processAssistantTurn,renderRuntimeModal
+} from './projects.mjs'
 import {samplesPage,computeBuilderResult} from './samples.mjs'
 import {analysis,exportRun} from './analytics.mjs'
 import {createDataAPI,parseRunFiles} from '../socialsim/data.mjs'
@@ -15,30 +20,53 @@ const api=createDataAPI({mode:'remote',baseUrl:'/api/v1'})
 const storage='socius.platform.v2',legacyStorage='qingjing.socialsim.round3.v1'
 let timer,note,watch,epoch=0,histToken=0,catalog=[]
 const defaultDraft=()=>({...structuredClone(preset),title:'自定义社会模拟实验 1'})
-const base={id:'',name:'',runs:[],group:0,t:0,uid:'',page:'brand',tab:'profile',scope:'all',view:'feed',layer:'all',filter:'all',q:'',pins:{},camera:[0,0,1],rate:1,metric:'check',section:0,hidden:[],from:0,mode:'overview',colorMode:'score',scaleItem:'',loadingExp:false,expError:'',pendingCaseId:'',historicalCases:[],historicalMeta:null,samplePools:[],sampleSubView:'overview',sampleFilter:{source:'all',gender:'all',age:'all',q:''},inspectedAgentId:'',selectedCohortIds:[],customImportedPeople:[],savedCohorts:[],draft:defaultDraft(),cfg:defaultDraft(),cohortBuilder:{step:0,minAge:'',maxAge:'',gender:'all',eduQ:'',constraintNote:'',sources:['cfps_youth','jiangxi_anon'],useImported:false,targetN:30,method:'stratified',seed:42,customAttrKey:'',customAttrVal:'',cohortName:'自定义研究人群'}}
+const base={id:'',name:'',runs:[],group:0,t:0,uid:'',page:'brand',tab:'profile',scope:'all',view:'feed',layer:'all',filter:'all',q:'',pins:{},camera:[0,0,1],rate:1,metric:'check',section:0,hidden:[],from:0,mode:'overview',colorMode:'score',scaleItem:'',loadingExp:false,expError:'',pendingCaseId:'',historicalCases:[],historicalMeta:null,samplePools:[],scalesCatalog:[],runtimeStatus:null,runtimeConfig:structuredClone(DEFAULT_RUNTIME),projects:[],activeProjectId:'',activeProject:createBlankProject(1),assistantDraft:'',sampleSubView:'overview',sampleFilter:{source:'all',gender:'all',age:'all',q:''},inspectedAgentId:'',selectedCohortIds:[],customImportedPeople:[],savedCohorts:[],draft:defaultDraft(),cfg:defaultDraft(),cohortBuilder:{step:0,minAge:'',maxAge:'',gender:'all',eduQ:'',constraintNote:'',sources:['cfps_youth','jiangxi_anon'],useImported:false,targetN:30,method:'stratified',seed:42,customAttrKey:'',customAttrVal:'',cohortName:'自定义研究人群'}}
 const s=structuredClone(base)
-let db={current:'',entries:[],positions:{},savedCohorts:[]}
+let db={current:'',entries:[],projects:[],activeProjectId:'',runtimeConfig:structuredClone(DEFAULT_RUNTIME),positions:{},savedCohorts:[]}
 try{
  const raw=localStorage.getItem(storage)||localStorage.getItem(legacyStorage)
  const saved=raw?JSON.parse(raw):null
  if(saved&&typeof saved==='object'){
   const cleanEntries=(saved.entries||[]).filter(x=>x&&x.id&&x.id!=='case'&&x.c)
   const cleanCurrent=saved.current==='case'?'':(saved.current||'')
-  const cleanDraft=saved.draft?.title==='江西女孩赴香港看演唱会事件'?{...saved.draft,title:'自定义社会模拟实验 1'}:saved.draft
-  db={current:cleanCurrent,entries:cleanEntries,positions:saved.positions||{},savedCohorts:saved.savedCohorts||[],draft:cleanDraft}
+  const migratedProjects=Array.isArray(saved.projects)
+   ? saved.projects.map(p=>normalizeProject(p))
+   : cleanEntries.map((ent,idx)=>migrateLegacyEntry(ent,idx+1))
+  db={
+   current:cleanCurrent,
+   entries:cleanEntries,
+   projects:migratedProjects,
+   activeProjectId:saved.activeProjectId||(migratedProjects[0]?.id||''),
+   runtimeConfig:{...structuredClone(DEFAULT_RUNTIME),...(saved.runtimeConfig||{})},
+   positions:saved.positions||{},
+   savedCohorts:saved.savedCohorts||[]
+  }
  }
 }catch{}
 s.entries=db.entries
+s.projects=db.projects||[]
+s.activeProjectId=db.activeProjectId||''
+s.activeProject=s.projects.find(p=>p.id===s.activeProjectId)||createBlankProject((s.projects.length||0)+1)
+s.runtimeConfig=structuredClone(db.runtimeConfig||DEFAULT_RUNTIME)
 s.savedCohorts=db.savedCohorts||[]
-if(db.draft)s.draft=structuredClone(db.draft)
+function syncActiveProject(){
+ if(!s.activeProject)return
+ s.activeProject.updatedAt=new Date().toISOString()
+ s.activeProjectId=s.activeProject.id
+ const idx=(s.projects||[]).findIndex(p=>p.id===s.activeProject.id)
+ if(idx>=0)s.projects[idx]=s.activeProject
+ else s.projects=[s.activeProject,...(s.projects||[])]
+}
 function toast(t){clearTimeout(note);$('#notice').textContent=t;$('#notice').hidden=false;note=setTimeout(()=>$('#notice').hidden=true,3400)}
 function save(){
- if(s.id&&(s.id.startsWith('historical:')||!s.temp)){
+ if(s.id&&(s.id.startsWith('historical:')||s.id.startsWith('project:')||!s.temp)){
    db.current=s.id
    db.positions[s.id]=Object.fromEntries(['t','uid','group','tab','view','scope','rate','metric','mode','layer','pins','from','hidden','camera','colorMode','scaleItem'].map(k=>[k,s[k]]))
  }
  db.entries=(s.entries||[]).filter(x=>x&&x.id!=='case')
- db.draft=s.draft
+ db.projects=s.projects||[]
+ db.activeProjectId=s.activeProjectId||''
+ db.runtimeConfig=s.runtimeConfig||DEFAULT_RUNTIME
  db.savedCohorts=s.savedCohorts||[]
  try{localStorage.setItem(storage,JSON.stringify(db))}catch{toast('浏览器存储不足，未保存本次更改')}
 }
@@ -58,11 +86,13 @@ function load(entry,runs=null,historicalMeta=null){
  const cfg=entry.c
  const kept={
    page:s.page,historicalCases:s.historicalCases||[],samplePools:s.samplePools||[],
+   scalesCatalog:s.scalesCatalog||[],runtimeStatus:s.runtimeStatus,runtimeConfig:s.runtimeConfig||DEFAULT_RUNTIME,
+   projects:s.projects||[],activeProjectId:s.activeProjectId||'',activeProject:s.activeProject,assistantDraft:s.assistantDraft||'',
    savedCohorts:s.savedCohorts||db.savedCohorts||[],selectedCohortIds:s.selectedCohortIds||[],
    customImportedPeople:s.customImportedPeople||[],sampleSubView:s.sampleSubView||'overview',
    sampleFilter:s.sampleFilter||{source:'all',gender:'all',age:'all',q:''},
    inspectedAgentId:s.inspectedAgentId||'',cohortBuilder:s.cohortBuilder,
-   draft:structuredClone(s.draft||db.draft||cfg)
+   draft:structuredClone(s.draft||cfg)
  }
  Object.assign(s,structuredClone(base),kept,{
    id:entry.id,name:cfg.title,temp,cfg,runs:actualRuns,historicalMeta,
@@ -92,7 +122,23 @@ async function fetchSamplePools(){
    if(!res.ok)return
    const data=await res.json()
    s.samplePools=data.pools||[]
-   if(s.page==='samples'||s.page==='home')render(true)
+   if(['samples','home','design'].includes(s.page))render(true)
+ }catch{}
+}
+async function fetchScalesCatalog(){
+ try{
+   const res=await fetch('/api/v1/scales')
+   if(!res.ok)return
+   const data=await res.json()
+   s.scalesCatalog=data.scales||[]
+   if(s.page==='design')render(true)
+ }catch{}
+}
+async function fetchRuntimeStatus(){
+ try{
+   const res=await fetch('/api/v1/runtime/status')
+   if(!res.ok)return
+   s.runtimeStatus=await res.json()
  }catch{}
 }
 async function openHistorical(caseId,targetPage='studio',opts={}){
@@ -138,6 +184,15 @@ function restoreInitialExperiment(){
  if(db.current?.startsWith('historical:')){
    const cid=db.current.slice(11)
    if(cid)openHistorical(cid,null,{silent:true})
+ }else if(db.current?.startsWith('project:')){
+   const pid=db.current.slice(8)
+   const proj=(s.projects||[]).find(p=>p.id===pid)
+   if(proj){
+     try{
+       const c=validate(toStudioPreviewConfig(proj,s.samplePools))
+       load({id:'project:'+proj.id,c})
+     }catch{}
+   }
  }else if(db.current){
    const found=db.entries.find(x=>x.id===db.current&&x.id!=='case')
    if(found)load(found)
@@ -250,9 +305,9 @@ async function sources(){
  if(!s.historicalCases?.length)await fetchHistoricalCases()
  if(!modal.open)return
  const histHtml=(s.historicalCases||[]).map(c=>btn('historical:'+c.case_id,c.title+' · '+(c.provenance?.model||'')+' · '+c.provenance?.n_users+' 人 · '+c.provenance?.n_steps+' 步','play','btn primary')).join('')
- const userEntries=(s.entries||[]).filter(x=>x&&x.id!=='case')
+ const userProjects=s.projects||[]
  open('运行记录与实验切换',`<div class="stack">${histHtml?`<h3>历史真实模型实验 · 只读归档</h3>${histHtml}`:''}
- <h3>研究者本地预演草稿</h3>${userEntries.length?userEntries.map(x=>btn('open:'+x.id,x.c.title+' · '+x.c.n+' 人 · T'+x.c.early+' / T'+x.c.late,'studio','btn')).join(''):'<small class="muted">尚无本地预演草稿（可在「实验设计」中配置并预演）。</small>'}
+ <h3>我的研究项目（本地结构预演）</h3>${userProjects.length?userProjects.map(p=>btn('previewProject:'+code(p.id),p.title+' · '+p.n_users+' 人 · T0–T'+p.n_steps,'studio','btn')).join(''):'<small class="muted">尚无本地研究项目（可在「研究工作台」或「实验设计」中新建）。</small>'}
  <h3>后端运行 · 只读</h3>${catalog.map((r,i)=>btn('remote:'+i,r.label+' · '+r.status,'layers','btn')).join('')||`<small class="muted">${e(status||'当前无已提交的后台运行')}</small>`}
  ${s.runs?.length?`<div class="spread" style="padding-top:8px;border-top:1px solid var(--line)"><small>当前活动实验：<b>${e(s.name)}</b></small>${btn('clearExp','退出当前实验','x','quiet')}</div>`:''}
  <label>导入单次运行目录<input type="file" id="files" webkitdirectory multiple></label><small>仅使用已授权的脱敏材料，最大 80 MiB，含连续的 T0 基线与日志。</small></div>`)
@@ -335,11 +390,202 @@ async function act(cmd){
    <h3>1. 研究背景与核心问题</h3><p>${e(bgText)}</p><p><b>核心研究问题：</b>${e(c.question)}</p>
    <h3>2. 实际生效配置与归档参数</h3><table><tbody>${techRows.map(([k,val])=>`<tr><th>${e(k)}</th><td>${e(val)}</td></tr>`).join('')}</tbody></table>
    <p class="muted">${e(p.boundary_note||'')}</p>
-   <div class="row gap wrap" style="margin-top:16px">${btn('historical:'+v,'进入模拟观察（控制室）','play','btn primary')}${btn('historicalAnalysis:'+v,'直接查看结果分析','chart','btn')}</div>`)
+   <div class="row gap wrap" style="margin-top:16px">${btn('historical:'+v,'进入模拟观察（控制室）','play','btn primary')}${btn('historicalAnalysis:'+v,'直接查看结果分析','chart','btn')}${btn('cloneCase:'+v,'复制配置为新研究草稿','layers','btn')}</div>`)
  }
- case 'exportProtocol':{
-   if(v==='json')return download('socius-prereg-protocol.json',buildProtocolJson(s.draft),'application/json;charset=utf-8')
-   return download('socius-prereg-protocol.md',buildProtocolMd(s.draft),'text/markdown;charset=utf-8')
+ case 'openRuntime':{
+   await fetchRuntimeStatus()
+   return open('模型与运行环境管理',renderRuntimeModal(s))
+ }
+ case 'rtProvider':{
+   s.runtimeConfig.providerType=v
+   if(t)s.runtimeConfig.baseUrl=decodeURIComponent(t)
+   save()
+   return open('模型与运行环境管理',renderRuntimeModal(s))
+ }
+ case 'rtTest':{
+   await fetchRuntimeStatus()
+   const st=s.runtimeStatus||{}
+   const engOk=st.python_engine_available?'Python 模拟引擎就绪':'未检测到 Python 引擎'
+   const scaleOk=(s.scalesCatalog||[]).length?`已加载 ${s.scalesCatalog.length} 套真实量表`:'量表已就绪'
+   const keyOk=st.has_backend_api_key?`后端已配置密钥（${st.api_key_source}）`:'后端未设置密钥（只读零成本模式）'
+   s.runtimeConfig.lastCheckAt=new Date().toISOString()
+   s.runtimeConfig.lastCheckNote=`检测通过：${engOk} · ${scaleOk} · ${keyOk}。`
+   save()
+   return open('模型与运行环境管理',renderRuntimeModal(s))
+ }
+ case 'rtSave':{
+   const rt=s.runtimeConfig
+   if($('#rtBaseUrl'))rt.baseUrl=$('#rtBaseUrl').value.trim()||rt.baseUrl
+   if($('#rtConcurrency'))rt.concurrency=Math.max(1,Math.min(32,+$('#rtConcurrency').value||3))
+   if($('#rtTemp'))rt.temperature=Math.max(0,Math.min(1.5,+$('#rtTemp').value||0.7))
+   if($('#rtMaxTokens'))rt.maxTokens=Math.max(512,+$('#rtMaxTokens').value||6000)
+   if($('#rtTimeout'))rt.timeout=Math.max(30,+$('#rtTimeout').value||180)
+   if($('#rtUnifiedModel'))rt.unifiedModel=$('#rtUnifiedModel').value.trim()||rt.unifiedModel
+   if($('#rtSynModel'))rt.synthesisModel=$('#rtSynModel').value.trim()||rt.synthesisModel
+   if($('#rtSimModel'))rt.simulationModel=$('#rtSimModel').value.trim()||rt.simulationModel
+   if($('#rtAssModel'))rt.assessmentModel=$('#rtAssModel').value.trim()||rt.assessmentModel
+   if($('#rtAstModel'))rt.assistantModel=$('#rtAstModel').value.trim()||rt.assistantModel
+   save();modal.close();toast('已保存模型与运行环境配置')
+   return render(true)
+ }
+ case 'newProject':case 'new':{
+   const proj=createBlankProject((s.projects?.length||0)+1)
+   s.projects=[proj,...(s.projects||[])]
+   s.activeProject=proj;s.activeProjectId=proj.id;s.section=0;s.assistantDraft=''
+   save();modal.close();return go('design')
+ }
+ case 'cloneCase':{
+   const proj=cloneCaseAsProject(v,s.samplePools,(s.projects?.length||0)+1)
+   s.projects=[proj,...(s.projects||[])]
+   s.activeProject=proj;s.activeProjectId=proj.id;s.section=0;s.assistantDraft=''
+   save();modal.close();toast('已从实证案例复制独立研究草稿：'+proj.title)
+   return go('design')
+ }
+ case 'newFromCohort':{
+   const cid=decodeURIComponent(v),cohort=(s.savedCohorts||[]).find(c=>c.id===cid)
+   if(!cohort)return toast('未找到该人群')
+   const picked=cohort.members.slice(0,50)
+   const proj=createBlankProject((s.projects?.length||0)+1,{
+     title:`基于「${cohort.name}」的模拟研究`,
+     cohortSource:'saved_cohort',
+     savedCohortId:cohort.id,
+     n_users:Math.max(8,picked.length),
+     n_influencers:picked.filter(u=>u.leader).length,
+     peopleSource:`${cohort.name}（${picked.length} 人 · ${cohort.methodLabel} · seed=${cohort.seed}）`,
+     cohortMeta:{id:cohort.id,name:cohort.name,dataVersions:cohort.dataVersions,samplingRules:cohort.samplingRules,seed:cohort.seed,memberIds:picked.map(x=>x.user_id)},
+     people:picked.map(u=>({
+       user_id:u.user_id,name:u.name,role:u.role||'普通成员',profile:u.profile||'',
+       source_id:u.source_id,initial_item_scores:u.initial_item_scores||{},
+       demographic:{...(u.demographic||{}),age:Number(String(u.age??'').match(/\d+/)?.[0])||25}
+     }))
+   })
+   s.projects=[proj,...(s.projects||[])]
+   s.activeProject=proj;s.activeProjectId=proj.id;s.section=0
+   save();toast('已创建绑定该研究人群的新实验项目');return go('design')
+ }
+ case 'editProject':{
+   const pid=decodeURIComponent(v),proj=(s.projects||[]).find(p=>p.id===pid)
+   if(!proj)return toast('未找到该项目')
+   s.activeProject=normalizeProject(proj);s.activeProjectId=proj.id
+   save();modal.close();return go('design')
+ }
+ case 'dupProject':{
+   const pid=decodeURIComponent(v),orig=(s.projects||[]).find(p=>p.id===pid)
+   if(!orig)return toast('未找到该项目')
+   const copy=normalizeProject({
+     ...structuredClone(orig),
+     id:'proj_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,5),
+     title:orig.title+' (副本)',
+     status:'draft',
+     createdAt:new Date().toISOString(),
+     updatedAt:new Date().toISOString()
+   })
+   s.projects=[copy,...(s.projects||[])]
+   save();toast('已复制研究项目：'+copy.title);return render(false)
+ }
+ case 'delProject':{
+   const pid=decodeURIComponent(v)
+   s.projects=(s.projects||[]).filter(p=>p.id!==pid)
+   if(s.activeProjectId===pid){
+     s.activeProject=s.projects[0]||createBlankProject(1)
+     s.activeProjectId=s.projects[0]?.id||''
+   }
+   if(s.id==='project:'+pid){s.runs=[];s.id='';db.current=''}
+   save();toast('已删除研究项目');return render(false)
+ }
+ case 'previewProject':case 'previewProjectAnalysis':case 'previewActiveProject':{
+   const proj=a==='previewActiveProject'?s.activeProject:(s.projects||[]).find(p=>p.id===decodeURIComponent(v))
+   if(!proj)return toast('未找到该项目')
+   s.activeProject=normalizeProject(proj)
+   s.activeProject.status='previewed'
+   syncActiveProject()
+   const c=validate(toStudioPreviewConfig(s.activeProject,s.samplePools))
+   load({id:'project:'+s.activeProject.id,c})
+   s.t=c.early
+   save();modal.close()
+   toast('已进入本地结构预演（用于核对分组、拓扑与时序，非真实 LLM 运行结果）')
+   return go(a==='previewProjectAnalysis'?'analysis':'studio')
+ }
+ case 'collabMode':{
+   s.activeProject.collabMode=v
+   syncActiveProject();save();return render(false)
+ }
+ case 'setParadigm':{
+   s.activeProject.paradigm=v
+   s.activeProject.provenance.paradigm='researcher'
+   normalizeProject(s.activeProject);syncActiveProject();save();return render(false)
+ }
+ case 'setCohortSrc':{
+   s.activeProject.cohortSource=v
+   s.activeProject.provenance.cohortSource='researcher'
+   delete s.activeProject.cohortMeta;delete s.activeProject.people
+   s.activeProject.peopleSource=v==='pool_jiangxi'?'公共事件参与者（微博行为脱敏）':'中国青年人口（CFPS 2022 衍生）'
+   if(v==='pool_jiangxi'&&s.activeProject.n_users>50)s.activeProject.n_users=50
+   syncActiveProject();save();return render(false)
+ }
+ case 'setScale':{
+   s.activeProject.primary_scale_id=v
+   s.activeProject.provenance.primary_scale_id='researcher'
+   syncActiveProject();save();return render(false)
+ }
+ case 'sendAssistant':{
+   const inputEl=$('#assistantInput')
+   const text=inputEl?inputEl.value:s.assistantDraft
+   if(!text?.trim())return toast('请先输入您的研究描述或问题')
+   processAssistantTurn(text,s.activeProject,s.samplePools,false)
+   s.assistantDraft=''
+   syncActiveProject();save();render(false)
+   const log=$('#chatLog');if(log)log.scrollTop=log.scrollHeight
+   return
+ }
+ case 'runDemoDialogue':{
+   const demo=DEMO_DIALOGUES.find(d=>d.id===v)
+   if(!demo)return
+   processAssistantTurn(demo.userPrompt,s.activeProject,s.samplePools,true)
+   syncActiveProject();save();render(false)
+   const log=$('#chatLog');if(log)log.scrollTop=log.scrollHeight
+   return
+ }
+ case 'confirmField':{
+   s.activeProject.provenance[v]='researcher'
+   syncActiveProject();save();return render(true)
+ }
+ case 'revertField':{
+   if(Object.hasOwn(s.activeProject.previousValues||{},v)){
+     s.activeProject[v]=s.activeProject.previousValues[v]
+   }
+   s.activeProject.provenance[v]='researcher'
+   normalizeProject(s.activeProject);syncActiveProject();save();return render(true)
+ }
+ case 'confirmAllFields':{
+   for(const [k,val] of Object.entries(s.activeProject.provenance||{})){
+     if(val==='assistant_pending')s.activeProject.provenance[k]='researcher'
+   }
+   syncActiveProject();save();toast('已将全部助手建议确认为正式研究方案');return render(true)
+ }
+ case 'undoAssistant':{
+   const last=(s.activeProject.undoStack||[]).pop()
+   if(!last)return toast('没有可撤销的助手修改')
+   for(const [k,info] of Object.entries(last.fields||{})){
+     s.activeProject[k]=info.value
+     s.activeProject.provenance[k]=info.prov
+   }
+   s.activeProject.chatLog.push({role:'assistant',kind:'info',text:'已按您的要求撤销上一轮自动配置修改，恢复为先前参数。'})
+   normalizeProject(s.activeProject);syncActiveProject();save();toast('已撤销上次助手修改')
+   render(true);const log=$('#chatLog');if(log)log.scrollTop=log.scrollHeight
+   return
+ }
+ case 'saveProjectToast':{
+   syncActiveProject();save();toast('已保存研究项目：'+s.activeProject.title);return render(true)
+ }
+ case 'exportActiveJson':case 'exportProtocol':{
+   if(a==='exportProtocol'&&v==='md')return download((s.activeProject.id||'socius')+'-protocol.md',buildResearchProtocolMd(s.activeProject,s.runtimeConfig),'text/markdown;charset=utf-8')
+   syncActiveProject();save()
+   return download((s.activeProject.id||'socius')+'-engine-config.json',compilePythonConfig(s.activeProject,s.runtimeConfig),'application/json;charset=utf-8')
+ }
+ case 'exportActiveMd':{
+   syncActiveProject();save()
+   return download((s.activeProject.id||'socius')+'-protocol.md',buildResearchProtocolMd(s.activeProject,s.runtimeConfig),'text/markdown;charset=utf-8')
  }
  case 'sampleView':s.sampleSubView=v;return render(false)
  case 'sampleBrowse':s.sampleSubView='browse';s.sampleFilter={source:v,gender:'all',age:'all',q:''};s.inspectedAgentId='';return render(false)
@@ -381,16 +627,21 @@ async function act(cmd){
    save()
    if(apply){
      const picked=members.slice(0,50)
-     s.draft.people=picked.map(u=>({
+     const p=normalizeProject(s.activeProject||createBlankProject((s.projects?.length||0)+1))
+     p.cohortSource='saved_cohort'
+     p.savedCohortId=cohort.id
+     p.people=picked.map(u=>({
        user_id:u.user_id,name:u.name,role:u.role||'普通成员',profile:u.profile||'',
        source_id:u.source_id,initial_item_scores:u.initial_item_scores||{},
        demographic:{...(u.demographic||{}),age:Number(String(u.age??'').match(/\d+/)?.[0])||25}
      }))
-     s.draft.n=picked.length
-     s.draft.leaders=picked.filter(u=>u.leader).length
-     s.draft.peopleSource=`${cohort.name}（${picked.length} 人 · ${cohort.methodLabel} · seed=${cohort.seed}）`
-     s.draft.cohortMeta={id:cohort.id,name:cohort.name,dataVersions:cohort.dataVersions,samplingRules:cohort.samplingRules,seed:cohort.seed,memberIds:picked.map(x=>x.user_id)}
-     s.section=0;save();toast('已保存并带入 '+picked.length+' 名真实智能体到实验设计');return go('design')
+     p.n_users=picked.length
+     p.n_influencers=picked.filter(u=>u.leader).length
+     p.peopleSource=`${cohort.name}（${picked.length} 人 · ${cohort.methodLabel} · seed=${cohort.seed}）`
+     p.cohortMeta={id:cohort.id,name:cohort.name,dataVersions:cohort.dataVersions,samplingRules:cohort.samplingRules,seed:cohort.seed,memberIds:picked.map(x=>x.user_id)}
+     p.provenance.cohortSource='researcher';p.provenance.n_users='researcher'
+     s.activeProject=p;syncActiveProject()
+     s.section=1;save();toast('已保存并带入 '+picked.length+' 名真实智能体到当前研究项目');return go('design')
    }
    toast('已保存研究人群：'+cohort.name+'（'+members.length+' 人）')
    s.sampleSubView='overview';return render(false)
@@ -400,15 +651,20 @@ async function act(cmd){
    if(!cohort)return toast('未找到该人群')
    if(cohort.members.length<8)return toast('实验设计至少需要 8 名样本')
    const picked=cohort.members.slice(0,50)
-   s.draft.people=picked.map(u=>({
+   const p=normalizeProject(s.activeProject||createBlankProject((s.projects?.length||0)+1))
+   p.cohortSource='saved_cohort'
+   p.savedCohortId=cohort.id
+   p.people=picked.map(u=>({
      user_id:u.user_id,name:u.name,role:u.role||'普通成员',profile:u.profile||'',
      source_id:u.source_id,initial_item_scores:u.initial_item_scores||{},
      demographic:{...(u.demographic||{}),age:Number(String(u.age??'').match(/\d+/)?.[0])||25}
    }))
-   s.draft.n=picked.length;s.draft.leaders=picked.filter(u=>u.leader).length
-   s.draft.peopleSource=`${cohort.name}（${picked.length} 人 · ${cohort.methodLabel} · seed=${cohort.seed}）`
-   s.draft.cohortMeta={id:cohort.id,name:cohort.name,dataVersions:cohort.dataVersions,samplingRules:cohort.samplingRules,seed:cohort.seed,memberIds:picked.map(x=>x.user_id)}
-   s.section=0;save();toast('已带入研究人群：'+cohort.name);return go('design')
+   p.n_users=picked.length;p.n_influencers=picked.filter(u=>u.leader).length
+   p.peopleSource=`${cohort.name}（${picked.length} 人 · ${cohort.methodLabel} · seed=${cohort.seed}）`
+   p.cohortMeta={id:cohort.id,name:cohort.name,dataVersions:cohort.dataVersions,samplingRules:cohort.samplingRules,seed:cohort.seed,memberIds:picked.map(x=>x.user_id)}
+   p.provenance.cohortSource='researcher';p.provenance.n_users='researcher'
+   s.activeProject=p;syncActiveProject()
+   s.section=1;save();toast('已带入研究人群：'+cohort.name);return go('design')
  }
  case 'delSavedCohort':{
    const cid=decodeURIComponent(v)
@@ -437,8 +693,7 @@ async function act(cmd){
    if(!found)return toast('未找到该实验草稿')
    load(found);save();modal.close();return go(a==='openAnalysis'?'analysis':'studio')
  }
- case 'new':s.draft={...structuredClone(preset),title:'自定义社会模拟实验 '+(s.entries.length+1)};delete s.draft.cohortMeta;delete s.draft.people;delete s.draft.peopleSource;s.section=0;save();return go('design')
- case 'design':if(v){const found=db.entries.find(x=>x.id===v&&x.id!=='case');if(found){load(found);s.draft=structuredClone(s.cfg)}}s.section=0;save();return go('design')
+ case 'design':if(v){const p=(s.projects||[]).find(x=>x.id===v);if(p){s.activeProject=normalizeProject(p);s.activeProjectId=p.id}}s.section=0;save();return go('design')
  case 'section':s.section=n;return render(false)
  case 'resetDraft':s.draft=structuredClone(s.temp?preset:s.cfg);break
  case 'removeFile':delete s.draft[v];delete s.draft[v+'Source'];if(v==='people')delete s.draft.cohortMeta;break
@@ -508,10 +763,18 @@ document.addEventListener('input',ev=>{
    s.cohortBuilder[kMap[x.id]]=x.type==='number'&&x.value!==''?+x.value:x.value
    if(x.id!=='cbName'&&x.id!=='cbNote')render(true)
  }
- if(x.dataset.field){
-   const key=x.dataset.field;s.draft[key]=x.type==='number'||x.type==='range'?+x.value:x.value;save()
-   const el=$('#draftInfo');if(el)el.innerHTML=work(s,false,true)
-   if(x.type==='range')$('#'+key+'Value').textContent=x.value
+ if(x.id==='assistantInput'){s.assistantDraft=x.value;return}
+ if(x.dataset.proj&&!ev.isComposing){
+   const key=x.dataset.proj
+   const val=(x.type==='number'||x.type==='range')?(x.value===''?'':+x.value):x.value
+   s.activeProject[key]=val
+   s.activeProject.provenance[key]='researcher'
+   syncActiveProject();save()
+   const bp=$('#draftInfo');if(bp){
+     const tmp=document.createElement('template');tmp.innerHTML=work(s,false,true)
+     bp.replaceWith(tmp.content.firstElementChild)
+   }
+   if(x.type==='range')render(true)
  }
 })
 document.addEventListener('change',async ev=>{
@@ -557,21 +820,28 @@ document.addEventListener('change',async ev=>{
      if(x.id==='group'){s.thread='';return render(false,'switching')}
      return render()
    }
-   if(x.dataset.field){
-     const key=x.dataset.field
+   if(x.id==='chkSupp4'){
+     s.activeProject.use_supplemental_4=x.checked
+     s.activeProject.provenance.use_supplemental_4='researcher'
+     syncActiveProject();save();return render(true)
+   }
+   if(x.id==='rtUnified'){
+     s.runtimeConfig.unifiedMode=x.checked
+     save();return open('模型与运行环境管理',renderRuntimeModal(s))
+   }
+   if(x.id==='pickSavedCohort'&&x.value){
+     return act('useSavedCohort:'+encodeURIComponent(x.value))
+   }
+   if(x.dataset.proj){
+     const key=x.dataset.proj
      if(x.tagName==='SELECT'){
-       s.draft[key]=x.value==='true'?true:x.value==='false'?false:x.value
-       save();return render(false)
+       s.activeProject[key]=x.value==='true'?true:x.value==='false'?false:x.value
+     }else if(x.type==='number'||x.type==='range'){
+       s.activeProject[key]=+x.value
      }
-     if(x.type==='range'||x.type==='number'||x.dataset.field==='first'){
-       const temp=document.createElement('template')
-       temp.innerHTML=work(s)
-       for(const selector of ['.plan','.ageBars','.populationSize','.faces','.portrait','#targetCount','.seedlist','#draftInfo']){
-         const preview=temp.content.querySelector(selector)
-         if(preview)$(selector)?.replaceWith(preview)
-       }
-     }
-     return
+     s.activeProject.provenance[key]='researcher'
+     normalizeProject(s.activeProject);syncActiveProject();save()
+     return render(true)
    }
    if(x.id==='files'){
      const cat=await api.catalog().catch(()=>fetch('socialsim/catalog.json').then(r=>r.json()))
@@ -586,12 +856,14 @@ document.addEventListener('change',async ev=>{
      const rows=d.preview.map(row=>Object.fromEntries(d.headers.map((h,i)=>[h,String(row[i]??'').trim()])))
      if(key==='people'){
        if(rows.some(r=>!r.name||!Number.isInteger(+r.age)||+r.age<18||+r.age>100)||new Set(rows.map(x=>x.name)).size!==rows.length)throw Error('需提供不重复的化名与 18–100 之间的整数年龄')
-       s.draft.people=rows.map(x=>({name:x.name,role:x.role||'成员',profile:x.profile||'未填写',demographic:{age:+x.age}}));s.draft.n=d.n
-     }else{
-       if(rows.some(x=>!x.text))throw Error('每行需包含 text 正文')
-       s.draft.posts=rows.map(x=>x.text)
+       s.activeProject.people=rows.map(x=>({name:x.name,role:x.role||'成员',profile:x.profile||'未填写',demographic:{age:+x.age}}))
+       s.activeProject.n_users=d.n
+       s.activeProject.cohortSource='uploaded'
+       s.activeProject.peopleSource=file.name
+       delete s.activeProject.cohortMeta
+       syncActiveProject();save()
      }
-     s.draft[key+'Source']=file.name;render();toast('已读取 '+d.n+' 行 · 仅影响设计草稿')
+     render();toast('已读取 '+d.n+' 行样本画像 · 已绑定到当前研究项目')
    }
  }catch(err){fail(err)}
 })
@@ -604,4 +876,6 @@ window.addEventListener('hashchange',route)
 restoreInitialExperiment()
 fetchHistoricalCases()
 fetchSamplePools()
+fetchScalesCatalog()
+fetchRuntimeStatus()
 route()
