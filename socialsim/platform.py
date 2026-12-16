@@ -317,15 +317,32 @@ class RunService:
             require(isinstance(job['label'], str) and 0 < len(job['label']) <= 200, '任务名称须为1至200字')
             if kind == 'jiangxi':
                 require(not any(ident + '__' + group in self.records() for group in GROUPS), '三组运行ID与已有记录冲突', 409)
-                require(operation == 'run' and not body.get('initialState') and not body.get('content'), '江西案例通过共享材料一次运行三组')
+                require(operation == 'run', '江西案例通过共享材料一次运行三组')
                 from scripts.run_jiangxi_timing import load_config
                 preset = body.get('preset', 'smoke')
                 require(preset in {'smoke', 'full'}, '江西预设须为smoke或full')
                 c, settings = load_config(preset, override.get('seed'))
-                allowed = ('base_url', 'synthesis_model', 'simulation_model', 'assessment_model', 'temperature', 'max_tokens', 'concurrency', 'timeout', 'retries', 'save_prompts')
+                allowed = ('base_url', 'synthesis_model', 'simulation_model', 'assessment_model', 'temperature', 'max_tokens',
+                           'concurrency', 'timeout', 'retries', 'save_prompts', 'n_users', 'n_steps',
+                           'recommendation', 'recommendation_count', 'candidate_count', 'follow_probability',
+                           'social_weight', 'memory_interval')
                 c.update({k: config[k] for k in allowed if k in override or k in ('base_url', 'synthesis_model', 'simulation_model')})
                 c['assessment_model'] = override.get('assessment_model') or c['simulation_model']
-                job.update(config=c, settings=settings, scaleId='jiangxi', preset=preset)
+                req_settings = body.get('settings') or {}
+                if 'early_step' in req_settings:
+                    settings['early_step'] = int(req_settings['early_step'])
+                if 'late_step' in req_settings:
+                    settings['late_step'] = int(req_settings['late_step'])
+                c['assessment_steps'] = sorted({0, settings['early_step'] - 1, settings['early_step'],
+                                                settings['late_step'] - 1, settings['late_step'],
+                                                c['n_steps'] - 1, c['n_steps']})
+                sid = body.get('scaleId') or 'jiangxi'
+                if sid in {'job', 'dibao'}:
+                    sp = str(self.project / 'metrics' / (sid + '_likert_with_demographic.json'))
+                    c['scale_path'] = sp
+                    c['assessment_scale_path'] = sp
+                    c['supplemental_scale_path'] = None
+                job.update(config=c, settings=settings, scaleId=sid, preset=preset)
             else:
                 sid = job['scaleId']
                 require(sid in {'job', 'dibao'}, '未知量表')

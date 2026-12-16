@@ -78,8 +78,10 @@ def copy_prefix(source, target, through, run_id):
 async def run_experiment(config, settings, root, material_manifest, *, resume=False, client_factory=None, plots=True):
     root = Path(root).resolve()
     from .announcements import validate_announcement_config, validate_assessment_steps
-    from .analysis import analyze
     from .announcement_analysis import analyze_announcements
+    analyze = None
+    if plots:
+        from .analysis import analyze
     if client_factory is None:
         from .llm import LLMClient
         client_factory = LLMClient

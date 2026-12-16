@@ -1,0 +1,207 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>青境 SocialSim 专项技术审查</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172f33;background:#f7f9f8;font:16px/1.8 system-ui,"PingFang SC",sans-serif}header{padding:44px max(5%,calc(50% - 610px));background:#102a31;color:white}header div{color:#9ce2c6;letter-spacing:.1em;font-weight:650}h1{font-size:clamp(26px,3vw,40px);line-height:1.4;margin:18px 0}header p{color:#c5d8d7;font-size:14px}nav{display:flex;flex-wrap:wrap;gap:8px 21px;margin-top:25px}nav a{color:#a9ebd0;text-underline-offset:4px}main{margin:auto;width:90%;max-width:1220px;padding:26px 0 70px}main>p{max-width:1040px}main>p:first-child{font-size:20px}h2{padding-top:18px;border-top:2px solid #137460;margin:45px 0 18px;font-size:25px}h2 a{font-size:13px;color:#347769;float:right;font-weight:400}h3{margin:36px 0 10px;line-height:1.5;color:#14545a}strong{color:#036858}code{font: .94em/1.45 ui-monospace,Menlo,monospace;color:#20565e;overflow-wrap:anywhere}summary{cursor:pointer;color:#174d55}pre{overflow:auto;background:#112f33;color:white;padding:20px;font:14px/1.7 Menlo,monospace}.scroll{overflow:auto;margin:16px 0 24px}table{width:100%;min-width:790px;background:white;border-collapse:collapse;font-size:15px;line-height:1.65}th,td{text-align:left;vertical-align:top;border-bottom:1px solid #cfdbd7;padding:13px 14px;overflow-wrap:anywhere}th{background:#e1eeea;color:#164b44}td:first-child{font-weight:600;min-width:100px;color:#12594b}tr:nth-child(even){background:#f2f6f5}tr:hover{background:#edf7f0}table:has(th:nth-child(4)) td:first-child{width:15%}table:has(th:nth-child(4)) td:nth-child(2){width:22%}table:has(th:nth-child(4)) td:nth-child(3){width:25%}.architecture{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.flow{text-align:center;background:#e4f1ed;padding:18px 12px}.flow b{color:#137461}.flow p{margin:4px}.center{background:#e8eef6}.real{background:#f3ecdf}h4{margin:4px 0 15px}.note{background:#163c40;color:#fff;padding:15px 22px;margin:10px 0 16px}p{overflow-wrap:anywhere}@media(max-width:780px){.architecture{grid-template-columns:1fr}h2 a{display:none}}@media print{body{background:white;font-size:10pt}header{padding:0;background:white}header,header div,header p,.note{color:#112f33}h2 a,nav,details{display:none}main{width:100%;padding-top:0}.scroll{overflow:visible}table{font-size:8.5pt;min-width:0}td,th{padding:5px}td:first-child{min-width:0}tr,.architecture{break-inside:avoid}h2,h3{break-after:avoid}h2{margin-top:20px;font-size:17pt}h1{font-size:20pt}.note{background:white}}
+</style><body id="top"><header><div>QINGJING　/　技术审查</div><h1>青境 SocialSim｜前后端真实性与模拟机制一致性专项审查</h1><p>2026-12-16　·　本地工程 QINGJING-SocialSim　·　审查对象为 research-demo2-round3（4343）及本地历史版本</p><nav><a href="#s1">1　架构</a><a href="#s2">2　接入矩阵</a><a href="#s3">3　机制对比</a><a href="#s4">4　配置验证</a><a href="#s5">5　历史档案</a><a href="#s6">6　离线实测</a><a href="#s7">7　指标溯源</a><a href="#s8">8　修复顺序</a></nav></header><main><p><strong>结论</strong>　原 Python 江西引擎保留了六项关键机制。新版内置案例和新建草稿使用另一套浏览器规则，且 4343 主动拒绝写请求。新版有读取 Python 快照的通路，但历史接入存在可复现的校验、编组和渲染问题。优先恢复可信的只读回放，再考虑开放提交。</p>
+<p><strong>最关键的证据</strong>　比赛文稿报告无、早、晚三组成功动作 876 / 970 / 901 次，本机 Demo 导出文件实际是 421 / 443 / 433 次。比赛文稿有完整统计叙述，所查本地范围未找到对应的逐步档案。前者可以做带出处的历史报告，不能配上后者的成员行动当作历史回放。</p>
+<p><strong>审查边界</strong>　按本地源码、已有文件、上一轮页面观察、离线 Python 与 Node 测试判断。未调用真实模型、未启动新服务、未安装依赖、未改业务代码或原始数据、未推送。Mock 数据只在临时目录或内存中使用。沙箱拒绝新建到 4343 的 HTTP 连接，额外授权步骤被中止，未做在线 HTTP 验收。下文的接口验证指实际函数调用与路由源码，不代表已向运行中的服务发过请求。项目根目录没有 Git 元数据，未核验远端分支。未输出原始画像、账号、密钥和个人行为明细。</p>
+<h2 id="s1">1　架构与版本<a href="#top">返回目录 ↑</a></h2>
+<div class="architecture"><div class="flow"><h4>4343　浏览器内生成</h4><p>内置案例或自定义草稿</p><b>↓</b><p>fixtures 产生三组帧</p><b>↓</b><p>前端统计和回放</p></div><div class="flow center"><h4>4343　读取已有记录</h4><p>GET 列表和详情，或解析单组目录</p><b>↓</b><p>checked 验证帧结构</p><b>↓</b><p>同一套前端统计和回放</p></div><div class="flow real"><h4>4340 或 CLI　引擎运行</h4><p>江西预设与审阅材料</p><b>↓</b><p>共享初始状态，三组分叉</p><b>↓</b><p>快照、事件日志、配对分析</p></div></div><div class="note">引擎快照可以经只读接口进入新版。4343 的生成按钮没有通向引擎的写入路径，专门的配对结果也没有进入新版图表。</div>
+<details><summary>查看完整数据流与函数</summary><pre>
+新版 4343
+  内置案例 ── case.mjs 预设 ─────────┐
+  新建草稿 ── work.mjs / import.mjs ─┴→ app.load → frames.fixtures → 浏览器帧
+  运行记录 ── GET runs → GET runs/{id} → checked → 后端已提交帧
+  目录导入 ── 本机文件 + catalog → parseRunFiles → checked → 单次运行帧
+                     三路均进入 studio / network / analytics
+                     分析页用 core.data / series 重算 → CSV、图、ZIP
+  写操作 ──── ResearchHandler._readonly → HTTP 405
+
+旧平台 4340 或原 CLI
+  旧表单 → POST runs → RunService.create → launch → platform_worker.execute_job
+                       ├─ generic → initialization + simulation.SimulationEngine
+  CLI load_config ────┴─ 江西 → run_experiment → shared → none → early、late
+                                ↓ jiangxi_runtime.SimulationEngine
+                           推荐 + 队列 + 决策 + 执行 + 记忆 + 测评
+                                ↓ commit → snapshots/NNNNNN → export_logs
+                           analyze_announcements → comparison/ 八张表
+                                ↓
+  RunService.records / view → 可供 4343 GET 读取；comparison 另有接口，4343 未调用
+</pre></details>
+<p><strong>路径约定</strong>　F = <code>research-demo2-round3/web/research/</code>，W = <code>research-demo2-round3/web/</code>，P = <code>socialsim/</code>，L = <code>qingjing-socialsim-frontend-20261106/web/socialsim/</code>。例如 F/frames.mjs 表示第一处目录下的文件。以下行号按本次磁盘版本，接口前缀统一为 <code>/api/v1</code>。</p>
+<div class="scroll"><table><thead><tr><th>版本</th><th>真实入口与职责</th><th>证据</th></tr></thead><tbody>
+<tr><td>比赛版及旧平台 4340</td><td>旧表单能发三组任务，另有通用任务入口和比较结果下载链接。真实提交受环境、依赖、凭据和任务互斥限制。</td><td><code>scripts/serve_platform.py:13–28</code>；L/backend.mjs:15、26–38 <code>bindJiangxiForm</code>，L/setup-pages.mjs:34，L/data.mjs:257–281</td></tr>
+<tr><td>Demo 4341</td><td>预览服务继承旧处理器，主界面以合成记录和读运行记录为主。不能把 4343 的 405 规则追溯到这个版本。</td><td><code>research-demo2/serve.py:15–33</code>，同版 web/research/app.mjs:51、60、147、159</td></tr>
+<tr><td>Demo 4342</td><td>已经覆盖写方法为只读，保留 fixtures 和列表、详情读取。</td><td><code>research-demo2-round2/serve.py:20–23</code>，同版 app.mjs:58、67、175、187</td></tr>
+<tr><td>Demo 4343</td><td>服务默认挂载本项目 RunService。设计页的生成按钮在本地建条目并保存浏览器存储。播放只推进已生成的帧。</td><td><code>research-demo2-round3/serve.py:16–23、51–80</code>，W/server.py:704–719，F/app.mjs:13–40、92–105、209–218</td></tr>
+</tbody></table></div>
+<h3>接口索引</h3>
+<div class="scroll"><table><thead><tr><th>编号</th><th>方法与路径</th><th>流向及使用状态</th></tr></thead><tbody>
+<tr><td>R1</td><td>GET <code>/api/v1/runs</code></td><td>F/app.mjs <code>sources</code> → W/socialsim/data.mjs <code>listRuns</code> → P/platform.py <code>dispatch / records / view</code>。列表清空 frames 与 llmCalls，但还返回其他状态字段。</td></tr>
+<tr><td>R2</td><td>GET <code>/api/v1/runs/{id}</code></td><td><code>remote / poll</code> → <code>getRun</code> → <code>view</code> → F/frames.mjs <code>checked</code> → <code>connect / load</code>。同 experimentId 才自动编组，按 none、early、late 排序。活动任务每 5 秒拉取整份详情，非流式推送。</td></tr>
+<tr><td>R3</td><td>GET <code>/api/v1/catalog</code></td><td>目录导入取量表与默认值，失败回退静态 <code>socialsim/catalog.json</code>。文件在浏览器读取。GET <code>/api/v1/health</code> 另有实现，能力声明不证明此预览端口可提交。</td></tr>
+<tr><td>R4</td><td>GET <code>/api/v1/runs/{id}/comparison</code></td><td>需已登记的江西组。<code>dispatch</code> 读取 summary、pairing_check，校验有效时带 CSV 表。旧版给下载链接，新版分析页未调用。</td></tr>
+<tr><td>R5</td><td>POST <code>/api/v1/runs</code></td><td>旧平台 <code>createRun → create → launch</code>。江西只支持 run，通用分 init、run。4343 无提交按钮调用链，写方法被阻断。</td></tr>
+<tr><td>R6</td><td>POST <code>/api/v1/runs/{id}/resume</code>、<code>/analyze</code></td><td>旧后端 <code>operate → execute_job</code> 处理恢复或重分析。新版无调用，4343 同样拒绝。</td></tr>
+<tr><td>R7</td><td>GET <code>/api/v1/jiangxi/archive/{相对路径}</code></td><td>只读取所用前端根下 cases/jiangxi 的已有 JSON。当前新版无该资源目录，未见该路径用于默认案例。</td></tr>
+</tbody></table></div>
+<p>路由依据为 W/server.py:704–742、P/platform.py:142–196、201–272、288–385、394–453、P/platform_worker.py:9–74、W/socialsim/data.mjs:257–282、F/app.mjs:142–182、300–304。共享数据模块中存在写方法，页面是否调用和服务器是否放行需分别判断。</p>
+<h2 id="s2">2　完整功能接入矩阵<a href="#top">返回目录 ↑</a></h2>
+<p><strong>A</strong> 已接 Python 数据或接口，注明实际读写方向。<strong>B</strong> 后端有实现，新版不调用对应计算。<strong>C</strong> 浏览器规则。<strong>D</strong> 预设或静态材料。<strong>E</strong> 该粒度的功能未实现。按“生成”和“查看”分别标注，同一行可有不同结论。R1–R7 见上表。前端生成列均无运行 POST。</p>
+<div class="scroll"><table><thead><tr><th>功能</th><th>4343 内置 / 新建</th><th>新版读历史 / Python 能力</th><th>源码、函数与实际数据流</th></tr></thead><tbody>
+<tr><td>Agent 画像构建</td><td>D 模板 + C 赋值</td><td>A 可读画像，B 生成未接</td><td>F/case.mjs:44、frames.mjs:19–30 <code>fixtures</code> → state.users。P/jiangxi_runtime.py:60–108 <code>import_users / initialize</code>，full 直接保留已审阅画像；P/initialization.py:9–58 <code>ProfileGenerator / UserSynthesizer</code> 另支持生成。R2 → F/studio.mjs:58 <code>inspect</code>。</td></tr>
+<tr><td>用户数据导入</td><td>C CSV / JSON 到浏览器草稿</td><td>B Python 有严格导入；E 江西任意材料上传端点</td><td>F/import.mjs:1–16 <code>csv / parseDataset</code>、app.mjs:305–318 → draft.people。P/core.py:44–85 <code>ScaleLoader.user</code>、P/initialization.py:58 <code>sample_users</code>，R5 江西不接自带 initialState。</td></tr>
+<tr><td>社会关系生成</td><td>C 按编号、领袖、固定偏移</td><td>A 边可读，B 生成未接</td><td>F/frames.mjs:31–38、90–102 → edges、relations。P/content.py:95 <code>initial_graph</code> → 概率关注、领袖和互关；P/interactions.py:72–88 更新。R2 → F/network.mjs:13–58。</td></tr>
+<tr><td>推荐机制</td><td>C 上一步唯一主题帖</td><td>A 可读部分结果，B 排序未接</td><td>F/frames.mjs:57–62；P/agents.py:9–36 <code>Recommender.recommend</code> → rank、strategy、source、post_id → inputs / exposures。R2 → F/studio.mjs:45–57。</td></tr>
+<tr><td>曝光和浏览</td><td>C 按序号、步号和种子</td><td>A 日志可读，B 决策未接</td><td>F/frames.mjs:58–65；P/jiangxi_runtime.py:39–58、136 起 <code>AgentPolicy.decide / run</code> + P/interactions.py:15。队列全部进入 inputs，推荐类另进 exposures。R2 → F/core.mjs:39–51。</td></tr>
+<tr><td>发帖</td><td>C 定时发帖，D 语料</td><td>A 读，B 执行未接</td><td>F/frames.mjs:46–53、104–107；P/interactions.py:68–72 <code>execute</code> → P/content.py:26–39 <code>encode / add_post</code> → posts 和 actions。R2 → studio.post。</td></tr>
+<tr><td>评论</td><td>C 规则触发，D 回复库</td><td>A 读，B 执行未接</td><td>F/frames.mjs:69–76；P/interactions.py:37–58 <code>execute</code> 核查可见帖子，生成评论、通知及 created_id。R2 → studio.post。</td></tr>
+<tr><td>回复</td><td>C 指定父评论与成员</td><td>A 读，B 执行未接</td><td>F/frames.mjs:80–89；P/interactions.py:59–67 核查父评论可见性并通知。F/core.mjs:26 <code>rootId</code> 回溯原帖。</td></tr>
+<tr><td>转发</td><td>C 计数，E 无粉丝再投递</td><td>A 读行为及输入，B 粉丝机制未接生成</td><td>F/frames.mjs:78；P/interactions.py:44–50 <code>execute / send</code> → pending → 下一步 inputs。R2 可读，未做转发路径统计。</td></tr>
+<tr><td>点赞</td><td>C 算术触发</td><td>A 读，B 执行未接</td><td>F/frames.mjs:77；P/interactions.py:37–44 去重、更新 liked_by / likes。R2 → F/studio.mjs:22–44。</td></tr>
+<tr><td>短期与长期记忆</td><td>C 摘录 + D 固定句</td><td>A 读，B 生成未接</td><td>F/frames.mjs:108–116；P/agents.py:60–85 <code>MemoryManager.update</code> 根据观察和成功行为生成，按 memory_interval 反思，回写 user 和 memories。R2 → inspect。</td></tr>
+<tr><td>官方通报干预</td><td>C 替换目标的推荐</td><td>A 日志可读但网络漏边，B 额外广播未接</td><td>F/frames.mjs:53–65；P/announcement_experiment.py:19–38 <code>group_config</code>、P/announcements.py:93–116 <code>publish_announcements / broadcast_messages</code> → 队列，R2 → <code>recipients</code>、<code>network</code>。</td></tr>
+<tr><td>独立量表测评</td><td>C 单题算分，D 固定题</td><td>A 后端结果可读，B 施测未接</td><td>F/frames.mjs:118–122；P/jiangxi_runtime.py:126 <code>measure</code> → P/agents.py:87–111 <code>Assessment.evaluate</code> → P/llm.py:31 <code>ask</code>。R2 合并主辅，目录导入不等价。</td></tr>
+<tr><td>三组配对实验</td><td>C 规则分别计算</td><td>A 登记组可并看，B 真正分叉和配对校验未接</td><td>F/frames.mjs:19–23、F/app.mjs:157–165；P/announcement_experiment.py:40–150 <code>copy_initialization / copy_prefix / run_experiment</code>。R1 + R2 编组，R4 未用。</td></tr>
+<tr><td>实验分析</td><td>C 用当前帧重算</td><td>A 消费原始帧，B 未用后端指标和专门配对表</td><td>F/core.mjs:29–59 <code>data / series</code>、analytics.mjs:16–129；P/platform.py:57 <code>metrics</code>，P/announcement_analysis.py:90 <code>analyze_announcements</code>。R2 到帧，R4 未用。</td></tr>
+<tr><td>时间步快照与历史回放</td><td>C 内存帧和播放进度</td><td>A R1、R2 已接；C 本机解析</td><td>P/simulation.py:48–61 <code>commit</code> 原子落盘 → P/platform.py:201 <code>view</code> → F/frames.mjs:157 <code>checked</code> → F/app.mjs <code>seek / tick / poll</code>。目录导入另走 R3。</td></tr>
+<tr><td>自定义实验配置</td><td>C 草稿，D 固定观察项</td><td>B 通用任务及江西预设存在，E 任意江西三组配置接口</td><td>F/work.mjs:29–76 <code>plan / preview / details / summary</code> → F/app.mjs:214–218 <code>act('run')</code> → <code>load</code> → <code>fixtures</code>。R5 江西白名单不消费整份草稿。</td></tr>
+</tbody></table></div>
+<h2 id="s3">3　六项机制逐一核实<a href="#top">返回目录 ↑</a></h2>
+<div class="scroll"><table><thead><tr><th>机制</th><th>Python 江西 full</th><th>后端历史 / 本机目录回放</th><th>4343 合成演示</th></tr></thead><tbody>
+<tr><td>额外广播</td><td>保留。先从推荐池排除当步通报，再按系统、待处理互动、广播、普通推荐入队。每人最多 1 条普通推荐，另有 1 条广播。默认不强制阅读。</td><td>读取历史 inputs、exposures。没有重新发消息。后端帧保持两类来源，网络图另有漏线。</td><td>发布步给受众的唯一推荐位置改为通报。全量触达时，本步普通推荐为 0。</td></tr>
+<tr><td>关注参与推荐</td><td>保留。baseline 将热度、新近性、画像与短期记忆匹配、关注加权。full 的 social_weight 为 1，候选上限 30；llm 可再重排。</td><td>能核对 rank、strategy、source 和历史边，单看边不能还原全部候选或模型理由。</td><td>关注不参与推荐，固定指向上一时间步主题帖。</td></tr>
+<tr><td>转发产生后续消息</td><td>保留。已执行 repost 对步初粉丝逐人写入 pending，下一步成为 interaction 输入。发送不等于浏览。</td><td>可由事件 ID 串接，主要在 inputs 而非 exposures。当前图未单列转发阅读。</td><td>只改计数和行为记录。回复输入另由固定规则生成，没有粉丝投递链。</td></tr>
+<tr><td>独立量表测评</td><td>保留。评估调用以 assessment 角色运行，输入画像、记忆、本人成功行动与条目，可返回 null。主量表 13 项、补充 4 项，单独调用不表示使用不同模型或独立人工验证。</td><td>R2 合并 13+4。单目录校验拒绝空初值，且不读补充量表表。</td><td>仅 1 题，按编号、种子、步号及短期记忆字符串长度取模。无模型、无测量依据。</td></tr>
+<tr><td>共享初始化与干预前历史</td><td>保留。shared 初始化一次。先完成 none，再复制 T0–T3 给 early，T0–T7 给 late。复制时更换日志归属并保留来源。</td><td>有 experimentId 的任务自动合并；散落的三个目录默认分开。页面没有据此证明前缀经过校验。</td><td>每组分别算，默认前缀相等。未复制控制组已提交日志，也未运行后端配对检查。</td></tr>
+<tr><td>配对与等时长分析</td><td>保留。比较前校验控制参数、量表、初始化、逐步状态、材料和广播。输出个体、组均值、配对、等时长、行为和送达共 8 张表。</td><td>后端提供 R4，但 新版页面只读帧重算。目录入口只接单组。</td><td>组间计数差、图表和逐人并看。没有正式的基线变化配对和等时长校正。</td></tr>
+</tbody></table></div>
+<p><strong>代码落点</strong>　P/jiangxi_runtime.py:136–220、P/agents.py:13–36、60–111、P/core.py:130–136、P/interactions.py:15–58、P/announcement_experiment.py:53–76、112–150、P/announcement_analysis.py:90–205、208–338。合成分支见 F/frames.mjs:19–130，时间轴和统计见 F/studio.mjs:84–114、F/analytics.mjs:16–129。</p>
+<p><strong>需纠正的口径</strong>　上一轮页面称分数按“通报浏览记录”生成。F/work.mjs:64 附近的这句说明不精确。F/frames.mjs:120 的实际表达式为 <code>1 + (i×17 + seed + step×11 + short_term_memory.length×(i+1)) mod 5</code>。阅读可能经记忆文本长度间接影响分值，公式无直接通报加分项。评论、点赞和转发资格还使用帖子字符串长度。修改文字后曲线改变，不能据此证明模型理解了文字。</p>
+<p><strong>人群与网络同样不同</strong>　原 full 读取审阅后的 50 份画像，意见领袖参数为 0，初始关注概率 0.2，另抽取互关。用当前材料与种子 42 调用 initial_graph 得 468 条有向边、51 对朋友。Demo 预设 3 名领袖、每人 3 条初始关注，共 150 条，后续按步号改边。比赛文稿第 38 个 PDF 页面报告三组一直是 468 条边、51 对朋友，未发生关系增删。界面上的动态变化不可归因于那次历史实验。</p>
+<h2 id="s4">4　自定义配置的三层测试<a href="#top">返回目录 ↑</a></h2>
+<p><strong>测试方法</strong>　直接调用现有 F/frames.mjs 与 import.mjs。后端在内存替代凭据检查、依赖探测、任务持久化、启动与视图返回，截取 <code>RunService.create</code> 构造的最终 job。测试验证请求解析与取值，不证明当前机器具备付费运行环境。另在内存替换预设读取值，实际调用 <code>load_config</code>。以下所有“接受”仅指原后端 R5，4343 自身没有写入路径。</p>
+<div class="scroll"><table><thead><tr><th>需求</th><th>前端能否改，改后如何</th><th>原后端江西任务入口实测</th><th>引擎实际使用方式</th></tr></thead><tbody>
+<tr><td>早通报 T4→T6</td><td>可以。合成曝光首个通报移至 T6。</td><td>config.early_step 与 config.announcement_schedule 被拒。顶层 settings.early_step 被忽略，仍 T4。</td><td><code>scripts/run_jiangxi_timing.py:20–49</code> 读取 settings。只把 4 改成 6 且沿用旧测评表会报错；改为 [0,5,6,7,8,11,12] 通过。<code>group_config</code> 设置发布步，<code>copy_prefix</code> 应复制到 T5。</td></tr>
+<tr><td>人数 50→23</td><td>可以，实际生成 23 个用户。</td><td>config.n_users=23 受理，但 full 最终仍 50。smoke 固定 3 人、4 步、T2/T3。</td><td><code>import_users → sample_users</code> 确实按 n_users 无放回抽样。样本量受输入池约束，无法直接超过 50。</td></tr>
+<tr><td>推荐策略</td><td>无控件。强行传入 recommendation=llm，合成行为不变。</td><td>江西接受字段但 full 最终 baseline。通用分支保留 llm。</td><td><code>Recommender.recommend</code> 先基线打分，再按需让模型从候选重排。离线用假应答验证选项生效。</td></tr>
+<tr><td>推荐数量</td><td>无控件。注入 5 后结果不变。</td><td>江西传 3 仍为 1；通用分支保留 3。</td><td>取配置数量与可用候选数较小者；还受候选池、去重和作者限制。Mock 从 1 改 3，实际返回 1 / 3 条。</td></tr>
+<tr><td>导入画像</td><td>可以导入 8–50 行，姓名和年龄必填。换整批虚构画像后，默认实验三张行为、曝光、评分表不变。</td><td>江西拒绝非空 initialState。通用任务可用符合严格结构的 T0 对象或已有池；不是直接接受 新版表格。</td><td>保留画像模式需人口字段、初值、角色、合法 ID、非空画像等。<code>validate_prepared_profiles</code> 还校验原始来源和哈希。</td></tr>
+<tr><td>替换初始帖</td><td>首条讨论 first 会到 T1，实测 50 条输入含替换文本。导入 posts 只改 T0 背景，实际后续命中 0 条。</td><td>江西拒绝非空 content，通用任务可接收内容行，不能和复用初始池同时提交。</td><td><code>ContentSource.initialize</code> 真正加载 JSONL/CSV 到帖子池，缺编码可能触发模型。江西 <code>prepare</code> 检查来源、截止时间、哈希和通报隔离。</td></tr>
+<tr><td>修改量表</td><td>只有口径说明和查看选择，无题库编辑；注入 scaleId 不改变评分。</td><td>江西传 scaleId=job 后仍为 jiangxi。传 config.scale_path 被拒。通用任务限 job / dibao。</td><td><code>ScaleLoader</code> 载入主辅题库，<code>Assessment.evaluate</code> 按适用时间点与合法分值校验。任意量表需同时适配用户初值、题目、下游图表和缺失规则。</td></tr>
+</tbody></table></div>
+<p><strong>阳性对照</strong>　江西 seed=86 确实传到了 job。通用任务同时传 23 人、llm、推荐 3 条和测试内容均被保留。由此确认关键差异位于 P/platform.py:311–330 的江西预设合并，而非所有参数都无效。江西允许覆盖模型地址、模型选择、温度、并发、长度和重试等有限参数；保留预设的具体方式见 323–329 行。P/platform_worker.py:17–30 重新按材料目录校验并进入配对工作流。</p>
+<p><strong>另一个限制</strong>　Demo 可按编号投递前若干百分比。P/announcement_experiment.py:28–38 的 delivery 为 all，P/announcement_analysis.py:185–205 要求全体每人恰好一条。若要开放部分投递，须在实验设计、队列生成、分母、分组可比性和校验中一起处理。</p>
+<h2 id="s5">5　历史实验与可回放性<a href="#top">返回目录 ↑</a></h2>
+<h3>5.1 找到的证据</h3>
+<div class="scroll"><table><thead><tr><th>位置</th><th>核对结果</th><th>可否直接复用</th></tr></thead><tbody>
+<tr><td>当前项目 <code>configs/jiangxi_timing/{full,smoke}.json</code>、<code>configs/jiangxi/</code>、<code>data/jiangxi_timing/</code>、<code>metrics/</code></td><td>来源及哈希校验通过。50 份画像，16 帖和 10 条评论，另有通报、主辅量表。50 人各 13 项初值均为空。</td><td>可离线检查人群、输入与初始图。不能恢复逐步模型输出。</td></tr>
+<tr><td>当前 results 与本地备份</td><td><code>RunService.records()</code> 返回 0。项目 README 第 45、66、86–90 行说明交付包不含既往结果。<code>.local-backups/QINGJING-before-home-20261216-153437.tar.gz</code> 未见完整运行；31 个引擎 Python 文件与现有版本逐字节一致。</td><td>无可直接挂载的江西结果。</td></tr>
+<tr><td>文稿目录内 College/FDU/项目/青境：青年社会心态模拟平台/人工智能大赛/决赛版</td><td>决赛代码 ZIP 内 31 个 socialsim Python 文件与本地逐字节一致。文稿 PDF 和勘误 PPT 有三组结果。PDF 未发现内嵌附件，PPT 无内嵌数据工作簿。</td><td>可展示带出处的历史汇总。代码一致不证明参数、原始输出或具体模型调用一致。</td></tr>
+<tr><td>桌面 chun/青年模拟项目过程数据及同名 ZIP</td><td>发现 <code>03_simulation_snapshot.json</code>。元数据 job-support-story-1.1.2，60 人、14 天、三种就业支持，fictional=true、runtimeLLM=false。另有 <code>评估方案与初步结果.md</code>，记载 20 人有无画像预测，与江西三组时机实验不同。</td><td>不能冒用为三组运行。另查青心镜前端包、personas、eco_young 压缩包，未定位到目标日志。</td></tr>
+<tr><td>新版 deliverables</td><td>较早 <code>qingjing-jiangxi-synthetic.zip</code> 自标合成；第三轮 <code>qingjing-demo-T12.zip</code> 为 README、简化配置、基线、图表和 CSV，共 13 项。</td><td>可复核前端统计，缺初始化目录和逐步 state，不能当成可重新导入的引擎档案。</td></tr>
+</tbody></table></div>
+<p><strong>检索范围与缺口</strong>　检查当前项目、可访问的相邻历史目录、文稿、桌面、下载、相关压缩包及本机同步目录的目标文件名。曾引用的旧 PycharmProjects 青年模拟路径当前不存在。检索目标包括 initialization/state.json、snapshots、actions、inputs、exposures、assessments、supplemental_assessments、memories、llm_calls 各 JSONL、experiment、comparison、pairing_check 和 elapsed_effects。未找到能归属同一江西实验的完整集合。没有扫描不可访问或未下载的云端内容、其他计算机或远端仓库。结论仅限所查范围，不能断言原记录已被删除。</p>
+<h3>5.2 比赛汇总和当前 Demo 数字必须分开</h3>
+<p>下表“比赛”列来自决赛版文稿 PDF 文件第 22、34–39 页（正文印刷页 16、28–33）及勘误 PPT 第 18、20 页。按无、早、晚顺序。历史数字是文稿记载，未用原日志复算。Demo 数字来自导出 ZIP 和当前 JS 的离线复算。</p>
+<div class="scroll"><table><thead><tr><th>指标</th><th>比赛材料记载</th><th>当前合成 Demo</th></tr></thead><tbody>
+<tr><td>设计</td><td>50 人，种子 42，12 步，早 T4、晚 T8，7 次测评</td><td>相同名义参数，机制不同</td></tr>
+<tr><td>成功动作</td><td>876 / 970 / 901</td><td>421 / 443 / 433</td></tr>
+<tr><td>干预当步</td><td>早 T4 为 117，对照 78；晚 T8 为 128，对照 87</td><td>早 T4 为 37，对照 41；晚 T8 为 37，对照 30</td></tr>
+<tr><td>测评</td><td>17,850 条，8,672 有分、9,178 空，空值占 51.42%</td><td>1,050 条规则单题。没有 EVID、FACT、WAIT、ATTACK 四项独立结果。</td></tr>
+<tr><td>EVID</td><td>38 名三组共同有效者，T3 基线 1.184，T12 为 1.658 / 3.974 / 3.000；等时长校正后早减晚 +0.737</td><td>无对应指标。核查词命中次数不可替代来源引用评分。</td></tr>
+<tr><td>转发路径声明浏览</td><td>早组 132、晚组 20 人次，允许重复接触</td><td>无粉丝投递链，无法按同一机制产生这项结果。</td></tr>
+<tr><td>网络</td><td>468 条有向边、51 对朋友，文稿称没有增删关系</td><td>150 条初始边，三组 T12 都是 153 条。</td></tr>
+</tbody></table></div>
+<p><strong>判断</strong>　有明确的历史模型实验报告证据，且现有材料可重建一致的初始网络规模。缺少历史快照、调用审计和运行级配置，无法独立证明每一次真实模型调用、复现具体动作或确认执行环境。不要用汇总约束前端规则反推虚构逐人过程。</p>
+<h2 id="s6">6　离线验证、兼容性与复用方案<a href="#top">返回目录 ↑</a></h2>
+<h3>6.1 实测记录</h3>
+<div class="scroll"><table><thead><tr><th>编号</th><th>输入与方法</th><th>输出及判定</th></tr></thead><tbody>
+<tr><td>V1</td><td><code>scripts/prepare_jiangxi_timing.py:27 prepare</code> 与 <code>scripts/prepare_jiangxi_profiles.py:11 validate_prepared_profiles</code> 只读校验。用用户标识和角色在内存执行 <code>initial_graph</code>。</td><td>50 份画像、26 条背景记录通过，图规模与文稿一致。没有加载真实模型来编码材料。</td></tr>
+<tr><td>V2</td><td><code>node --experimental-default-type=module research-demo2-round3/qa/contracts.mjs</code></td><td>50 人 12 步、8 人 5 步、50 人 24 步三套合成约束通过。拒绝异常快照、时序与重复列头。只验证合成前端。</td></tr>
+<tr><td>V3</td><td>在 Node 直接调用 fixtures、data、series，分别更换人数、时点、画像、背景、first、degree 及不存在的策略字段。对比 actions、exposures、assessments。</td><td>T6 和人数变化生效。把每人关注数改到 1，三类日志不变；画像替换也不变。未据此认定所有网络参数永远无作用，例如关系增删本身可以改变动作日志。</td></tr>
+<tr><td>V4</td><td>截获 RunService.create 生成的 job，阻断写入与 launch。独立替换内存预设测试 load_config。</td><td>第 4 节七项。特别注意“接受但回落预设”，前端仅凭成功响应无法确认参数。</td></tr>
+<tr><td>V5</td><td>临时目录，3 个虚构身份、30 条自造背景帖、12 步、T4/T8、全互关。通过 client_factory 传假客户端，返回固定合法分、虚拟记忆、已读标记和一名成员对广播的转发。保留真实江西循环、配对分叉、快照与比较函数，跳过通用绘图及真实 SDK。</td><td>三组各 13 帧；比较检查 valid=true，8 张 CSV，间隔 [0,3,4]。模拟客户端记录 90 次测评请求、78 次行为决策、78 次短期记忆和 27 次反思。全部由本地假应答完成，外部调用 0。</td></tr>
+<tr><td>V6</td><td>检查 V5 的 early 快照。另用测试作者与同分候选测试 Recommender，llm 排序分支也使用假应答。</td><td>T4 有 3 次广播和 3 次普通推荐，T5 有 2 条粉丝互动输入。baseline 选关注作者的 p01，配额 3 时返回 3 条，假重排改选 p29。</td></tr>
+<tr><td>V7</td><td>对临时结果跑 <code>RunService.records / dispatch / view</code>。先不放任务登记，再提供匹配的模拟任务登记。</td><td>未登记为 3 个独立记录，均无 experimentId。正确登记后为同一实验 3 个组；单组 13 帧，主辅合并 17 题，comparison 返回 8 表。以规范化绝对路径登记。</td></tr>
+<tr><td>V8</td><td>把 V7 的 Python 返回对象送入现有 JS <code>checked → core.data → network</code>，检查生成的 SVG 路径数量。</td><td>已识别 3 条送达和 1 条通报回应，图中 delivery / interaction 为 0 / 0。只在临时对象统一官方 ID 后变成 3 / 1。证明不是缺日志。</td></tr>
+<tr><td>V9</td><td>用含真实格式但全为虚构身份的目录测试 <code>parseRunFiles</code>。初始题值留 null。</td><td>单组报初始分不完整；三组一起报多个 scale.json。用数值初值的纯测试对照组能读 13 帧，但 T0 仅 39 条主测评，接口为 51 条。移除 T4 actions 文件后仍通过。缺日志可能被当作零行为。严禁为通过导入填补真实分数。</td></tr>
+<tr><td>V10</td><td>读取决赛代码包、项目备份、比赛文稿、PPT 与两代合成 ZIP，按组和 status 重数 actions.csv。</td><td>详见第 5 节。文稿 PDF 解析有对象偏移警告，但关键数字可提取且与 PPT 汇总互证。未从文稿提取任何个人记录。</td></tr>
+</tbody></table></div>
+<h3>6.2 为什么不能直接把原运行目录拖进去</h3>
+<p>1. <strong>初始空值被误判。</strong> W/socialsim/data.mjs:16、172–199 <code>valid / validateScale / parseRunFiles</code> 限定 1–5，初始每项都须是整数。P/core.py:58–85 按量表允许 null。江西初值为空与 T0 独立施测是不同概念。</p>
+<p>2. <strong>补充测评丢失。</strong> W/socialsim/data.mjs:3 <code>LOG_TABLES</code> 不含 supplemental_assessments，目录解析只选主量表。P/platform.py:218–230 则合并两表。若需要 FACT、WAIT、EVID、ATTACK，应优先走后端读取。</p>
+<p>3. <strong>分组与完整性不足。</strong> 浏览器要求仅一个 initialization/scale.json，文件总计不超过 80 MiB，不能直接打开整套三组。缺日志默认空数组，<code>checked</code> 只能验证已存在的字段和行。后端扫描散落快照也不会据目录名自动认定三组。P/announcement_analysis.py:65–75 对不存在的日志文件会跳过，因此单靠 valid 不能保证每一张行为表齐全。</p>
+<p>4. <strong>官方节点无法绑定。</strong> P/announcement_experiment.py:19–26 的作者是 <code>external_jiangxi_official_source</code>，F/network.mjs:29、33–35、52–56 固定放一个 <code>official</code> 节点并丢弃端点不存在的线。F/core.mjs:12–17 对外部作者名称也有同一假定。输入记录可计数，图却缺边。另有角色表示差异，前端筛选看 leader 布尔值，后端主要用 role。</p>
+<p>5. <strong>来源与隐私。</strong> P/platform.py:128–140 <code>clean</code> 过滤凭据类键，不等于研究数据脱敏。full 用户结构存在来源标识、证据、来源元数据等字段。<code>view</code> 含用户和完整状态，列表也保留部分详细内容。F/app.mjs:107–116 的原始记录和 F/analytics.mjs:113–129 的导出均需检查。只读不自动意味着适合公开演示。</p>
+<h3>6.3 无需新模型调用的恢复路径</h3>
+<p><strong>先按能找到的材料分级。</strong> 目前可以展示历史汇总并注明文稿页码，另行展示合成操作。找回完整档案后再展示逐人轨迹。只有 simulation/*.jsonl 时可重算部分行为和测评，但不能保证恢复全部历史状态。只有 comparison 表时限于展示汇总与配对结果。</p>
+<p><strong>完整档案的最小核对清单</strong></p>
+<p>- 实验层优先找 <code>experiment.json</code>、<code>completed.json</code>、<code>materials/</code>、<code>shared/initialization/state.json</code>、<code>shared/fingerprints.json</code>、<code>comparison/summary.json</code>、<code>pairing_check.json</code> 及八表。如为平台任务再找 <code>results/.platform/jobs/*.json</code>。不要向前端暴露原任务凭据或本机绝对路径。</p>
+<p>- none、early、late 各有 <code>config.json</code>、<code>initialization/{state,scale,supplemental_scale}.json</code>、<code>snapshots/000000…000012/state.json</code>。每步核对 actions、inputs、exposures、posts、comments、messages、relations、memories、assessments、supplemental_assessments 十类 JSONL。区分存在但为空和文件缺失。</p>
+<p>- <code>simulation/</code> 为导出的扁平日志，<code>llm_calls.jsonl</code> 只在本地核对模型、时间和调用审计，避免开示提示或原文。保留原始资料不动，在授权的脱敏副本上形成三组映射；脱敏须一致映射跨表主体并保留事件连接。</p>
+<p>- 只读登记时检查来源、T0–T12 连续性、共同初始化、T0–T3 / T0–T7 共享前缀、条件、题库、广播和必需文件。校验后通过 R1、R2、R4 提供详情。不伪造可执行任务，不让导入自动触发恢复。若缺比较表，原 <code>analyze_announcements</code> 可在隔离工作副本离线计算；它会写入 comparison，不能直接在原档上做。</p>
+<h2 id="s7">7　图表与指标溯源<a href="#top">返回目录 ↑</a></h2>
+<h3>7.1 页面实际读取了什么</h3>
+<div class="scroll"><table><thead><tr><th>画面</th><th>数据来源和口径</th><th>源码</th></tr></thead><tbody>
+<tr><td>品牌、工作台与设计预览</td><td>品牌波纹为视觉装饰。案例卡的 50 / 3 / 12 为文案，预览图用早组演示帧。实验列表来自浏览器 entries / positions。年龄条、头像、初始帖取预览 T0；摘要初始关注 n×degree，投递人数按 n×reach% 向上取整。</td><td>F/brand.mjs、work.mjs:6–76、app.mjs:14–40、frames.mjs:19–53</td></tr>
+<tr><td>成员、社会网络与时间轴</td><td>成员数及关注、粉丝用 state.users 与有向 edges；活跃按当步 executed 去重。布局按成员顺序计算，不是社群检测。行为线取目标作者，输入线取 sender_id；迷你图对同类端点去重。时间条高度按当前组成功动作数及可见最大值归一，不能当跨组统一纵轴。</td><td>F/core.mjs:12–28、frames.mjs:139–156、network.mjs:6–73、studio.mjs:6–21、98–114</td></tr>
+<tr><td>社区信息流</td><td>帖子及线程用 state.posts / comments。按通报置顶、最近评论和创建时间排序，非个人推荐顺序。新帖数是 f.posts.length，累计赞评转来自帖子状态，增量是本步成功动作。通报卡对当步送达、已读按用户去重；个人接触读 inputs。</td><td>F/studio.mjs:22–57、frames.mjs:133–138</td></tr>
+<tr><td>个体检查器与跨组对照</td><td>曝光、已读取曝光表，活动还能显示非推荐输入。记忆按 kind，测评按 item_name 与 score。平行四项为当步 talk、share、check、see，与第一列同一时点相减。选定个体的记忆与行动另列。</td><td>F/studio.mjs:58–97、core.mjs:39–68</td></tr>
+<tr><td>概览、折线、柱条、时间明细</td><td>按截止步累计，只有关注边用当前存量。图例可隐藏曲线，局部放大只截取已经累计的序列，不重设基线。右侧显示相对首组的原始差。概览文字仅为本地三组模板。</td><td>F/analytics.mjs:8–56、83–106，F/core.mjs:52–59</td></tr>
+<tr><td>条件比较与个体轨迹</td><td>累计表中的有记录成员按截至该步执行过动作的用户去重。测评分布取当步、选定题、每人最后一条，保留有效整数 1–5，按有效数作分母。个体折线用 user_id 过滤；三列行为日志不等于完整配对估计。</td><td>F/analytics.mjs:57–82、F/frames.mjs:154</td></tr>
+<tr><td>证据与导出</td><td>按 step、record_id 定位动作，按 user_id 和 message_id 连接输入。CSV 为逐组逐步 11 项，不等于屏上累计表；PNG/SVG 来自当前趋势图。ZIP 含截断日志、精简配置，合成版附基线；未含整套逐步状态和后端八张比较表。</td><td>F/app.mjs:107–141、F/analytics.mjs:107–129，F/zip.mjs</td></tr>
+<tr><td>后端已有统计</td><td><code>metrics</code> 计算个体、分题、总览、逐步统计。独立 <code>analyze</code> 读取 simulation 日志。三组 <code>analyze_announcements</code> 写专用表。新版页面不直接使用这些结果绘制默认分析图。</td><td>P/platform.py:57–106、P/analysis.py:15–80、P/announcement_analysis.py:226–338</td></tr>
+</tbody></table></div>
+<h3>7.2 全部 11 个分析指标</h3>
+<p>均来自 F/core.mjs:26–59 的 <code>rootId / metrics / data / series</code>，行为先筛 status=executed。下列数值为默认合成回放 T12，顺序无 / 早 / 晚。单条发言可同时命中多项，不能相加推算发言总数。</p>
+<div class="scroll"><table><thead><tr><th>键</th><th>实际规则</th><th>默认数值</th></tr></thead><tbody>
+<tr><td>claim 停保提及</td><td>发帖、评论、回复文本匹配“停保”“全家被取消”或低保与取消间隔至多六字符，含否认、疑问和引述。</td><td>8 / 9 / 9</td></tr>
+<tr><td>ref 通报回应</td><td>评论、回复、转发的根帖含 announcement_id。回复先从父评论取 post_id。不是对所有提及官方来源文本的统计。</td><td>0 / 15 / 12</td></tr>
+<tr><td>check 核查相关</td><td>上述三类发言命中预警、核查、核实、求证、出处、来源任一词。</td><td>16 / 24 / 21</td></tr>
+<tr><td>share 转发</td><td>所有成功 repost，包含通报、背景或社区帖。</td><td>69 / 71 / 70</td></tr>
+<tr><td>talk 评论与回复</td><td>成功 comment 加 reply。</td><td>79 / 81 / 79</td></tr>
+<tr><td>sent 通报送达</td><td>exposures 中 delivered 为真且 source=announcement 或 strategy=broadcast 的广播行。</td><td>0 / 50 / 50</td></tr>
+<tr><td>see 通报已读</td><td>送达行中 browsed 为真，指模拟成员声明阅读。</td><td>0 / 40 / 41</td></tr>
+<tr><td>shown 信息曝光</td><td>exposed 严格为真的曝光行，含广播。</td><td>600 / 600 / 600</td></tr>
+<tr><td>browse 实际浏览</td><td>上述曝光行且 browsed 为真，不含所有互动消息浏览。</td><td>482 / 482 / 482</td></tr>
+<tr><td>like 点赞</td><td>成功 like。</td><td>252 / 270 / 263</td></tr>
+<tr><td>edges 关注关系</td><td>当前有向边条数；个体过滤按起点，即关注数。</td><td>153 / 153 / 153</td></tr>
+</tbody></table></div>
+<h3>7.3 底层日志可以支持哪些研究量</h3>
+<div class="scroll"><table><thead><tr><th>目标</th><th>可直接复算的部分</th><th>需新增或限制</th></tr></thead><tbody>
+<tr><td>官方通报触达</td><td>按组、步、announcement_id、post_id、user_id 汇总 exposures，核对 delivered、browsed；区分人数和次数。</td><td>不能把浏览标记解释为理解或同意。</td></tr>
+<tr><td>按原帖来源拆转发</td><td>用 executed repost.target_id 连接当时 posts，再按 announcement_id、初始化帖清单和成员创作拆分。默认 Demo 按通报 / T0 / 其余分为无 0/6/63、早 5/6/60、晚 6/6/58。</td><td>需新增分组查询，无须模型。原帖是否肯定传言、纠正或讽刺，需另做内容编码。</td></tr>
+<tr><td>通报转发路径浏览</td><td>真实日志中，先确定指向通报的成功转发，再用同组 event_id、post_id、发送者关联下一步 inputs.message，限制 type=interaction、browsed=true，按接收记录计人次，另报去重人数。</td><td>不能只数 exposures 或网络线。合成端没有这条链。历史 132 / 20 仍待日志复核。</td></tr>
+<tr><td>官方来源引用</td><td>通报根帖互动、明确结构化引用、原链接命中可直接算。已有 supplemental_assessments 的 EVID 可按共同有效用户复算。</td><td>EVID 衡量可追溯来源引用程度，并不限于官方。隐含引用、立场、引用真实性和准确性需编码与复核；缺测评时不能用词频替代。</td></tr>
+<tr><td>分步行为变化</td><td>按组、step、action、status 分类计数，按用户去重可得活跃规模。可从目标帖或父评论识别评论、回复的直接互动对象。</td><td>需明确是否排除外部作者、自互动、失败动作，不能将所有成功动作称为直接互动。</td></tr>
+<tr><td>个体配对</td><td>核验共享前缀后，以 user_id、题目、量表和时间对齐。full 终点变化为 T12−T3，组间比较逐个体变化之差；通用 metrics 是相对 T0。</td><td>配对表按所需两个组完整值筛选。比赛三组共同有效 38 人需另取三组交集核对，不能用任意一组有效数。</td></tr>
+<tr><td>等时长比较</td><td>早与晚相对各自发布前一步，减去无组同一日程变化，再比较个体校正变化。full 共同可观测间隔为 0、3、4。间隔 4 即早 T8−T3、晚 T12−T7，各扣同期对照。</td><td>现成 elapsed 表针对量表。行为次数需另外按相同窗口聚合，不需要模型。不同讨论阶段与单种子局限仍在。</td></tr>
+</tbody></table></div>
+<p>P/announcement_analysis.py:318–338 实际八表为 <code>individual_changes</code>、<code>group_changes</code>、<code>paired_effects</code>、<code>paired_individual_effects</code>、<code>elapsed_individual_changes</code>、<code>elapsed_effects</code>、<code>activity_by_step</code>、<code>announcement_delivery</code>。与上一轮用关键词举例的两步计数差应分开解释。</p>
+<h2 id="s8">8　未使用的后端能力与改造顺序<a href="#top">返回目录 ↑</a></h2>
+<h3>8.1 现有能力清单</h3>
+<div class="scroll"><table><thead><tr><th>后端已有</th><th>新版当前状态</th><th>建议复用方式</th></tr></thead><tbody>
+<tr><td>旧版提交、状态、恢复、重分析</td><td>只读列表和详情，播放暂停不影响计算</td><td>保留 4343 只读默认，另设明确可执行环境与权限。</td></tr>
+<tr><td>审阅画像、严格抽样、结构化题库、内容校验、概率网络</td><td>设计页只有轻量导入和规则预览</td><td>复用 Python 材料校验，不以 name 和 age 表格替代真实输入。</td></tr>
+<tr><td>画像、记忆与关注加权排序，候选重排、推荐配额、互动可见性和失败记录</td><td>能看部分产物，未参与浏览器生成</td><td>配置面板显示生效策略和实际队列，区分候选、推荐、系统、互动和广播。</td></tr>
+<tr><td>粉丝转发、回复通知、私信、关注变更、记忆反思</td><td>没有按原机制生成和分析转发后续触达</td><td>保留事件关联，默认脱敏或不展示私密正文。</td></tr>
+<tr><td>主辅独立测评、分题有效数、覆盖率、相对 T0 变化</td><td>已有分布和日志查看，未消费完整统计</td><td>接入 R2 的 metrics 及量表元数据，明确“测评模型评分”和缺失原因。</td></tr>
+<tr><td>配对完整性、三组共享前缀、相对共同基线和等时长对照</td><td>同时看三列，未读取 R4</td><td>独立展示核验通过、有效样本数、时间窗和缺失，不合格时禁用配对结论。</td></tr>
+<tr><td>模型调用审计、配置指纹、日志归档</td><td>未见新版将其用于运行溯源</td><td>只显示经授权、脱敏的版本和统计摘要，保留原始审计在本地。</td></tr>
+</tbody></table></div>
+<h3>8.2 工程改造与优先级</h3>
+<p><strong>P0　先保证显示和数据一致。</strong> 这阶段不需要付费模型。</p>
+<p>1. 明确标记“规则合成”“归档回放”“后端计算中”“比赛报告摘录”。设计草稿与实际运行配置分离，回放时读取实际人数、步号、投递机制、量表、种子和来源。合成展示禁止直接引用比赛结论。F/app.mjs:151–155 目前以 preset 补界面配置，不能把这个对象当历史运行配置。</p>
+<p>2. 先限定可呈现字段，脱敏导入、详情、导出与调用审计。为资料副本生成稳定匿名 ID 并保持跨组对应。回放数据来源与模型是否真实运行须分开标注。</p>
+<p>3. 增加只读档案识别，兼容 nullable 初始分数与主辅量表；严格区分日志空文件与缺文件。按 experiment.json、三组 manifest 和哈希编组，切勿仅按目录名或同种子拼接。配对校验失败时保留单组阅读，但不显示已配对。</p>
+<p>4. 网络按通报帖子实际 author_id 生成节点，兼容外部来源和 role。修正成员“浏览”判定，F/studio.mjs:6–14 当前会把所有已读输入算入，P/interactions.py:15–17 强制系统消息已读，真实帧因此可能把无内容浏览者显示为“浏览”。对照测试应含只读系统消息的成员。</p>
+<p>5. 做固定离线回归。验收要求包括 3 次送达、1 次互动在全局图可见，T5 复现 2 条粉丝输入，3 人主辅 51 个 T0 测评槽位保留，缺 actions 不显示 0，未验证材料不能导出成已核验结果。</p>
+<p><strong>P1　恢复正式分析，再开放完整设计的离线预检。</strong></p>
+<p>1. 接 R4 的有效性、八张表及 pairing_check。把全部转发、通报根帖回应、转发路径声明浏览、EVID 四类分开，展示分母和时间窗。另支持三组完整样本交集。找回原记录后才以文稿统计做交叉核对，不将文稿数字硬编码为目标。</p>
+<p>2. 复用 <code>load_config</code>、<code>validate</code>、<code>validate_announcement_config</code> 和量表校验，提供不调用模型的配置解析。设计提交应返回最终生效配置、拒绝或忽略的字段、材料哈希、估算调用规模、按组测评步、模型版本与差异。对不支持字段明确报错，不能回落到预设后仍显示修改成功。</p>
+<p>3. 对齐字段。n→n_users，steps→n_steps，early/late→early_step/late_step，seed 同步网络种子。改时点自动补齐基线、发布前后、终点及等时长所需的成对测评步。校验 recommendation、candidate_count、recommendation_count、权重、memory_interval 和交互开关。不能把每人固定关注数直接当成 follow_probability。</p>
+<p>4. 用户、帖子、通报、量表经独立材料版本提供。用户补充合法的匿名 ID、人口结构、主量表初值与缺失定义、角色和证据边界。帖子补充来源、时间、层级和编码状态；版本冻结前校验通报未提前进入。自定义量表校验题号、锚点、适用时点与空值，避免前端固定 1–5。任意新文本需要重做材料检查，不应绕开原哈希校验。</p>
+<p>5. 补足运行契约。P/platform.py 的江西分支须显式合并经批准的字段；P/platform_worker.py 不能始终绑定原准备目录。P/announcement_experiment.py 保存解析后的配置、材料与规则版本。若扩展分群投放，一并变更校验、分母及配对规则。</p>
+<p><strong>P2　经明确授权后才进入实际计算。</strong> 将执行入口与只读预览区分，复用原平台任务和恢复能力，提交前确认成本及资料发送范围。支持断点、缓存、按帧增量读、跨种子重复与不确定性汇总。后续自定义模拟还应以小规模全 Mock 先验收，再考虑真实运行。本轮未执行这些改造。</p>
+<h3>8.3 交付判断</h3>
+<p><strong>建议先做只读回放兼容，保留原 Python 引擎。</strong> 找回可信日志后，已有能力足以支持无新调用的可视化和离线配对分析。只拿到比赛 PDF 和 PPT 时，可以讲历史汇总、模拟机理和当前合成操作，不能宣称某个合成成员或网络动画来自历史模型运行。</p></main></body></html>

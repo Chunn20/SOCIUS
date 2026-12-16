@@ -6,13 +6,17 @@ __pycache__/
 .env.*
 !.env.example
 backups/
+.local-backups/
 tmp/
 *.log
 
-# Research workspace local sources and generated artifacts
+# Research workspace local sources and raw historical experiment datasets (READ-ONLY, DO NOT COMMIT)
 /data/
 /results/
+/archives/
+/research-demo2-round3/derived/
 **/case-library/
+/docs/archive/ux-review-20261216/
 .DS_Store
 *.pem
 *.key
