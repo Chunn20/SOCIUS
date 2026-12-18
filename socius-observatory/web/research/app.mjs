@@ -1,3 +1,6 @@
+import {template,parseScale,availableScales,selectCustom,selectedScale,assessmentBank} from './custom-scales.mjs'
+import {toggleHelp} from './field-help.mjs'
+import {saveBlob,zip} from './zip.mjs'
 import {e,btn,ib,icon,source,empty,avatar,download} from './ui.mjs'
 import {frame,person,group,evidence,code,desc,data,metrics,rootId,max,nav} from './core.mjs'
 import {context,preset,link} from './case.mjs'
@@ -10,7 +13,7 @@ import {work} from './work.mjs'
 import {
  DEFAULT_RUNTIME,createBlankProject,normalizeProject,
  cloneCaseAsProject,migrateLegacyEntry,toStudioPreviewConfig,
- compilePythonConfig,buildResearchProtocolMd,renderRuntimeModal
+ scaleBundle,compilePythonConfig,buildResearchProtocolMd,renderRuntimeModal
 } from './projects.mjs'
 import {samplesPage,computeBuilderResult} from './samples.mjs'
 import {analysis,exportRun} from './analytics.mjs'
@@ -45,7 +48,8 @@ try{
    activeProjectId:saved.activeProjectId||(migratedProjects[0]?.id||''),
    runtimeConfig:{...structuredClone(DEFAULT_RUNTIME),...(saved.runtimeConfig||{})},
    positions:saved.positions||{},
-   savedCohorts:saved.savedCohorts||[]
+   savedCohorts:saved.savedCohorts||[],
+   savedScales:Array.isArray(saved.savedScales)?saved.savedScales:[]
   }
  }
 }catch{}
@@ -55,6 +59,7 @@ s.activeProjectId=db.activeProjectId||''
 s.activeProject=s.projects.find(p=>p.id===s.activeProjectId)||createBlankProject((s.projects.length||0)+1)
 s.runtimeConfig=structuredClone(db.runtimeConfig||DEFAULT_RUNTIME)
 s.savedCohorts=db.savedCohorts||[]
+s.savedScales=db.savedScales||[]
 function syncActiveProject(){
  if(!s.activeProject)return
  s.activeProject.updatedAt=new Date().toISOString()
@@ -74,6 +79,7 @@ function save(){
  db.activeProjectId=s.activeProjectId||''
  db.runtimeConfig=s.runtimeConfig||DEFAULT_RUNTIME
  db.savedCohorts=s.savedCohorts||[]
+ db.savedScales=s.savedScales||[]
  try{localStorage.setItem(storage,JSON.stringify(db));return true}catch{toast('浏览器存储不足，未保存本次更改')}
 }
 function stop(){s.play=false;clearTimeout(timer)}
@@ -216,7 +222,10 @@ function go(page){
 }
 function route(){
  modal.close();stop();s.follow=false
- const page=location.hash.slice(1)
+ const [page,step]=location.hash.slice(1).split('/')
+ if(page==='design'&&/^[1-6]$/.test(step))s.section=Number(step)-1
+ if(page==='samples'&&/^[1-5]$/.test(step)){s.sampleSubView='builder';s.cohortBuilder.step=Number(step)-1}
+ if(compact.matches&&['design','samples'].includes(page))s.coachOpen=false
  s.page=nav.some(x=>x[0]===page)?page:'brand'
  render(false,'enter')
 }
@@ -231,6 +240,9 @@ function render(keep=true,anim=''){
  if(s.page==='design'&&s.coachOpen==null&&s.activeProject.collabMode!=='manual')s.coachOpen=true
  mountCoach(s)
  for(const [id,y] of offsets){const el=document.getElementById(id);if(el)el.scrollTop=y}
+ if(s.page==='design'&&matchMedia('(max-width:700px)').matches){
+   app.querySelector('.stagePill.on')?.scrollIntoView({inline:'center',block:'nearest'})
+ }
  if(!keep&&s.page==='studio')app.querySelector('.member.chosen')?.scrollIntoView({block:'nearest'})
  if(anchor?.dataset.post&&s.play){
    const match=[...app.querySelectorAll('[data-post]')].find(x=>x.dataset.post===anchor.dataset.post)
@@ -365,6 +377,44 @@ function captureRuntime(){
    if(x)runtimeDraft[k]=x.value.trim()
  }
 }
+function commitScale(change){
+ const proj=s.activeProject
+ const prev={id:proj.primary_scale_id,local:[...(proj.customScales||[])],origin:proj.provenance.primary_scale_id,saved:s.savedScales}
+ change(proj)
+ syncActiveProject()
+ if(save())return true
+ proj.primary_scale_id=prev.id
+ proj.customScales=prev.local
+ proj.provenance.primary_scale_id=prev.origin
+ s.savedScales=db.savedScales=prev.saved
+ render(true)
+ return false
+}
+async function uploadScale(input){
+ const file=input.files[0],project=s.activeProject,remember=s.rememberUpload
+ input.value=''
+ if(!file)return
+ try{
+   if(file.size>524288)throw Error('文件超过 512 KB，请只保留题目和选项。')
+   const parsed=parseScale(file.name,await file.text())
+   if(project!==s.activeProject||s.page!=='design'||s.section!==4)return
+   const signature=sc=>JSON.stringify([sc.title,sc.items])
+   const existing=availableScales(project,s.savedScales).find(sc=>signature(sc)===signature(parsed))
+   const sc=existing||parsed
+   if(!commitScale(proj=>{
+     selectCustom(proj,sc)
+     if(remember&&!s.savedScales.some(x=>x.id===sc.id))s.savedScales=[sc,...s.savedScales]
+   }))return
+   s.rememberUpload=false
+   render(true)
+   toast('已选用「'+sc.title+'」，共 '+sc.items.length+' 题')
+ }catch(error){
+   const msg=$('#scaleError')
+   if(msg){msg.hidden=false;msg.textContent=error.message}
+   else toast(error.message)
+ }
+}
+
 async function act(cmd){
  const [a,...parts]=cmd.split(':'),[v,t,k]=parts,n=Number(v),f=frame(s)
  switch(a){
@@ -550,10 +600,15 @@ async function act(cmd){
    if(v==='pool_jiangxi'&&s.activeProject.n_users>50)s.activeProject.n_users=50
    syncActiveProject();save();return render(false)
  }
+ case 'pickScale':return $('#scaleFile').click()
+ case 'scaleTemplate':return download('量表模板.csv',template,'text/csv;charset=utf-8')
+ case 'downloadScale':return download('assessment-scale.json',JSON.stringify(assessmentBank(selectedScale(s.activeProject)),null,2),'application/json;charset=utf-8')
  case 'setScale':{
+   const sc=availableScales(s.activeProject,s.savedScales).find(x=>x.id===v)
+   if(sc){if(commitScale(p=>selectCustom(p,sc)))render(true);return}
    s.activeProject.primary_scale_id=v
    s.activeProject.provenance.primary_scale_id='researcher'
-   syncActiveProject();save();return render(false)
+   syncActiveProject();save();return render(true)
  }
  case 'showAdvice':case 'writeInsight':case 'coach':case 'blueprint':case 'discuss':case 'ask':case 'adopt':case 'dismissAdvice':
  case 'sendAssistant':case 'makeNote':case 'deleteNote':case 'runDemoDialogue':case 'moveCoach':
@@ -600,13 +655,14 @@ async function act(cmd){
  case 'exportActiveJson':case 'exportProtocol':{
    if(a==='exportProtocol'&&v==='md')return download((s.activeProject.id||'socius')+'-protocol.md',buildResearchProtocolMd(s.activeProject,s.runtimeConfig),'text/markdown;charset=utf-8')
    syncActiveProject();save()
+   if(selectedScale(s.activeProject))return saveBlob(s.activeProject.id+'-scale.zip',zip(scaleBundle(s.activeProject,s.runtimeConfig)))
    return download((s.activeProject.id||'socius')+'-engine-config.json',compilePythonConfig(s.activeProject,s.runtimeConfig),'application/json;charset=utf-8')
  }
  case 'exportActiveMd':{
    syncActiveProject();save()
    return download((s.activeProject.id||'socius')+'-protocol.md',buildResearchProtocolMd(s.activeProject,s.runtimeConfig),'text/markdown;charset=utf-8')
  }
- case 'sampleView':s.sampleSubView=v;return render(false)
+ case 'sampleView':s.sampleSubView=v;history.replaceState(null,'','#samples');return render(false)
  case 'sampleBrowse':s.sampleSubView='browse';s.sampleFilter={source:v,gender:'all',age:'all',q:''};s.inspectedAgentId='';return render(false)
  case 'sampleSrc':s.sampleFilter.source=v;s.inspectedAgentId='';return render(false)
  case 'inspectAgent':s.inspectedAgentId=decodeURIComponent(v);return render(true)
@@ -619,7 +675,7 @@ async function act(cmd){
    s.selectedCohortIds=[...set]
    return render(true)
  }
- case 'builderStep':s.cohortBuilder.step=Number(v);return render(false)
+ case 'builderStep':s.cohortBuilder.step=Number(v);history.replaceState(null,'','#samples/'+(Number(v)+1));return render(false)
  case 'saveCohortOnly':case 'saveAndApplyCohort':{
    const res=computeBuilderResult(s),b=res.b
    if(!res.sampled.length)return toast('当前抽样结果为空，请先调整筛选条件')
@@ -713,7 +769,7 @@ async function act(cmd){
    load(found);save();modal.close();return go(a==='openAnalysis'?'analysis':'studio')
  }
  case 'design':if(v){const p=(s.projects||[]).find(x=>x.id===v);if(p){s.activeProject=normalizeProject(p);s.activeProjectId=p.id}}s.section=0;save();return go('design')
- case 'section':s.section=n;return render(false)
+ case 'section':s.section=n;history.replaceState(null,'','#design/'+(n+1));return render(false)
  case 'resetDraft':s.draft=structuredClone(s.temp?preset:s.cfg);break
  case 'removeFile':delete s.draft[v];delete s.draft[v+'Source'];if(v==='people')delete s.draft.cohortMeta;break
  case 'run':{
@@ -788,6 +844,7 @@ async function act(cmd){
  render()
 }
 function fail(err){if(modal.open)open('未完成操作','<p>'+e(err.message)+'</p>');else toast(err.message)}
+document.addEventListener('click',ev=>{const button=ev.target.closest('[data-help]');if(button)toggleHelp(button)})
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-do]');if(b&&!b.disabled)act(b.dataset.do).catch(fail)})
 document.addEventListener('keydown',ev=>{
  if(!modal.open&&!ev.isComposing){
@@ -813,7 +870,15 @@ document.addEventListener('input',ev=>{
  if(['cbMinAge','cbMaxAge','cbEduQ','cbNote','cbTargetN','cbSeed','cbAttrKey','cbAttrVal','cbName'].includes(x.id)&&!ev.isComposing){
    const kMap={cbMinAge:'minAge',cbMaxAge:'maxAge',cbEduQ:'eduQ',cbNote:'constraintNote',cbTargetN:'targetN',cbSeed:'seed',cbAttrKey:'customAttrKey',cbAttrVal:'customAttrVal',cbName:'cohortName'}
    s.cohortBuilder[kMap[x.id]]=x.type==='number'&&x.value!==''?+x.value:x.value
-   if(x.id!=='cbName'&&x.id!=='cbNote')render(true)
+   if(x.id!=='cbName'&&x.id!=='cbNote'){
+     // Leave the active field mounted so the caret survives multi-digit edits.
+     const tmp=document.createElement('template')
+     tmp.innerHTML=samplesPage(s)
+     for(const selector of ['.builderWrap .browseTop small','.builderLive','.sampleCount','.unmetInline']){
+       const current=app.querySelector(selector),next=tmp.content.querySelector(selector)
+       if(current&&next)current.replaceWith(next)
+     }
+   }
  }
  if(x.id==='assistantInput'){saveInput(s,x.value);return}
  if(x.dataset.proj&&!ev.isComposing&&x.tagName!=='SELECT'){
@@ -833,6 +898,20 @@ document.addEventListener('input',ev=>{
 document.addEventListener('change',async ev=>{
  const x=ev.target
  try{
+   if(x.id==='scaleFile')return uploadScale(x)
+   if(x.id==='rememberUpload'){s.rememberUpload=x.checked;return}
+   if(x.dataset.rememberScale){
+     const sc=availableScales(s.activeProject,s.savedScales).find(sc=>sc.id===x.dataset.rememberScale)
+     if(!sc)return
+     if(commitScale(()=>{
+       const rest=s.savedScales.filter(y=>y.id!==sc.id)
+       s.savedScales=x.checked?[sc,...rest]:rest
+     })){
+       toast(x.checked?'已记住，其他项目可直接选用':'已从常用量表中移除，已使用的项目保留副本')
+       render(true)
+     }
+     return
+   }
    if(x.id==='timeline'||x.id==='cutoff')return seek(+x.value)
    if(['sfGender','sfAge'].includes(x.id)){
      s.sampleFilter[x.id==='sfGender'?'gender':'age']=x.value
@@ -903,6 +982,8 @@ document.addEventListener('change',async ev=>{
          const next=tmp.content.querySelector('input[data-proj="'+field.dataset.proj+'"]')
          if(next){field.value=next.value;field.max=next.max;field.min=next.min}
        }
+       const dates=$('#measureDates')
+       if(dates)dates.textContent=tmp.content.querySelector('#measureDates').textContent
        const bp=$('#draftInfo')
        if(bp)bp.replaceWith(tmp.content.querySelector('#draftInfo'))
        return
@@ -921,6 +1002,10 @@ document.addEventListener('pointerover',ev=>{
  if(tip)tip.textContent=ev.target.dataset.hint||'点击数据点查看证据'
 })
 modal.addEventListener('close',()=>{if(!modal.open)modal.replaceChildren()})
+const compact=matchMedia('(max-width:1023px)')
+compact.addEventListener('change',ev=>{
+ if(ev.matches&&['design','samples'].includes(s.page)&&s.coachOpen){s.coachOpen=false;render(true)}
+})
 window.addEventListener('hashchange',route)
 restoreInitialExperiment()
 fetchHistoricalCases()

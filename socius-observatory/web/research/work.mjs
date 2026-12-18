@@ -1,3 +1,5 @@
+import {helpNote,helpButton} from './field-help.mjs'
+import {selectedScale,scalePicker,scalePreview} from './custom-scales.mjs'
 import {e,btn,ib,icon,dot,avatar} from './ui.mjs'
 import {header,palette,code} from './core.mjs'
 import {
@@ -452,20 +454,21 @@ function renderStageContent(s,proj){
   return `<div class="stageIntro">配置数字社区的关注关系密度、信息流推荐机制与智能体认知反思规则。所有选项均直接对应 Python 模拟引擎的真实运行机制。</div>
 
   <h3>1. 社交网络结构</h3>
-  <div class="fields">
-   <label>初始关注连接密度（0.05–0.80） ${provBadge(proj,'follow_probability')}
-    <input type="number" data-proj="follow_probability" min="0.05" max="0.8" step="0.05" value="${e(proj.follow_probability)}">
-   </label>
+  <div class="fields guidedRow">
+   <div class="guidedField"><div class="guidedTitle"><label for="followDensity">初始关注连接密度</label>${helpButton('density')}${provBadge(proj,'follow_probability')}</div>
+    <input id="followDensity" title="取值范围 0.05–0.80" type="number" data-proj="follow_probability" min="0.05" max="0.8" step="0.05" value="${e(proj.follow_probability)}">
+   </div>
    <label>初始互关好友对数 ${provBadge(proj,'n_friend_pairs')}
     <input type="number" data-proj="n_friend_pairs" min="0" max="30" value="${e(proj.n_friend_pairs)}">
    </label>
    <label>运行中动态关注/取关 ${provBadge(proj,'enable_relation_updates')}
     <select data-proj="enable_relation_updates">
-     <option value="true" ${proj.enable_relation_updates?'selected':''}>允许智能体自主新增关注或取关</option>
-     <option value="false" ${!proj.enable_relation_updates?'selected':''}>锁定静态初始网络拓扑</option>
+     <option value="true" ${proj.enable_relation_updates?'selected':''}>允许成员自主关注或取关</option>
+     <option value="false" ${!proj.enable_relation_updates?'selected':''}>保持初始关注关系不变</option>
     </select>
    </label>
   </div>
+  ${helpNote('density')}
 
   <h3>2. 平台信息流与推荐排序机制</h3>
   <div class="fields">
@@ -518,18 +521,18 @@ function renderStageContent(s,proj){
  if(st===3){
   return `<div class="stageIntro">根据您在第 ① 步选定的「<b>${e((PARADIGMS.find(x=>x.id===proj.paradigm)||PARADIGMS[1]).name)}</b>」，设置模拟时长、初始社区讨论帖以及各实验条件的具体刺激材料。</div>
 
-  <div class="fields">
-   <label>模拟总时间步数（T0 – Tn） ${provBadge(proj,'n_steps')}
-    <input type="number" data-proj="n_steps" min="4" max="24" value="${e(proj.n_steps)}">
-   </label>
+  <div class="fields guidedRow">
+   <div class="guidedField"><div class="guidedTitle"><label for="totalSteps">模拟总时间步数</label>${helpButton('steps')}${provBadge(proj,'n_steps')}</div>
+    <input id="totalSteps" title="取值范围 4–24 步" type="number" data-proj="n_steps" min="4" max="24" value="${e(proj.n_steps)}">
+   </div>
    ${proj.paradigm==='single_factor'?`
    <label>干预投放时间步（T_k） ${provBadge(proj,'intervention_step')}
     <input type="number" data-proj="intervention_step" min="1" max="${proj.n_steps}" value="${e(proj.intervention_step)}">
    </label>
    <label>刺激阅读方式 ${provBadge(proj,'require_read')}
     <select data-proj="require_read">
-     <option value="false" ${!proj.require_read?'selected':''}>全员送达但由智能体自主决定是否阅读</option>
-     <option value="true" ${proj.require_read?'selected':''}>强制阅读（模拟必达通知）</option>
+     <option value="false" ${!proj.require_read?'selected':''}>全员收到，自主决定是否阅读</option>
+     <option value="true" ${proj.require_read?'selected':''}>强制阅读（必读通知）</option>
     </select>
    </label>`:proj.paradigm==='timing_3arm'?`
    <label>早干预组投放步（T_early） ${provBadge(proj,'early_step')}
@@ -540,8 +543,9 @@ function renderStageContent(s,proj){
    </label>`:proj.paradigm==='factorial_2x2'?`
    <label>每组定向注入干预帖数<input type="number" data-proj="intervention_post_count" min="1" max="20" value="${e(proj.intervention_post_count)}"></label>
    <label>条件分配结构<input value="2 × 2 正交四组（见下方矩阵）" disabled></label>`:`
-   <label style="grid-column:span 2">外部干预设置<input value="探索性模拟不注入外部实验干预，仅由初始种子帖启动社区自发互动" disabled></label>`}
+   <label style="grid-column:span 2">外部干预设置<input value="仅使用初始讨论帖，无外部干预" disabled></label>`}
   </div>
+  ${helpNote('steps')}
 
   ${proj.paradigm==='timing_3arm'?`
   <label>阅读强制开关（<code>require_read</code>）
@@ -589,23 +593,25 @@ function renderStageContent(s,proj){
  if(st===4){
   const primaryList=scales.filter(x=>x.kind==='primary')
   const suppScale=scales.find(x=>x.id==='jiangxi_supplemental_4')
-  const activeScale=scales.find(x=>x.id===proj.primary_scale_id)
+  const custom=selectedScale(proj)
+  const activeScale=custom||scales.find(x=>x.id===proj.primary_scale_id)
   const mSteps=getMeasurementSteps(proj)
 
-  return `<div class="stageIntro">选择与研究目的相匹配的心理态度量表及行为编码指标。引擎通过独立的 Assessment 角色按时间表施测，不污染智能体自身对话记忆。</div>
+  return `<div class="stageIntro">选择一份主量表，按下方的时间点测量成员的态度或行为。量表由独立的评估模型填写，测量结果不会写入成员记忆。</div>
 
-  <div class="fieldLabelRow"><span>主测量量表（对应引擎 <code>assessment_scale_path</code>）</span>${provBadge(proj,'primary_scale_id')}</div>
+  <div class="fieldLabelRow"><span>主量表 · 单选</span>${provBadge(proj,'primary_scale_id')}</div>
+  ${scalePicker(proj,s.savedScales||[],s.rememberUpload)}
   <div class="scaleCards">
    ${(primaryList.length?primaryList:[
     {id:'job_likert_22',title:'青年就业、工作压力与经济心态量表（22 题）',path:'metrics/job_likert_with_demographic.json',summary:'覆盖求职焦虑、996与职场评价、经济预期与社会支持态度。',items:[]},
     {id:'dibao_likert_13',title:'公共议题、社会分配与网络互动主量表（13 题）',path:'metrics/dibao_likert_with_demographic.json',summary:'覆盖社会分配公平感、消费态度及网络暴力倾向。',items:[]}
    ]).map(sc=>`<button type="button" class="srcCard ${proj.primary_scale_id===sc.id?'on':''}" data-do="setScale:${sc.id}">
-    <div class="spread"><b>${e(sc.title)}</b><code style="font-size:11px">${e(sc.path)}</code></div>
+    <b>${e(sc.title)}</b>
     <p style="margin:4px 0 0;font-size:12.5px;color:var(--dim)">${e(sc.summary)}</p>
    </button>`).join('')}
   </div>
 
-  ${activeScale?.items?.length?`<details class="advSettings" style="margin-top:10px" open>
+  ${custom?scalePreview(custom):activeScale?.items?.length?`<details class="advSettings" style="margin-top:10px" open>
    <summary>查看当前主量表全部 ${activeScale.items.length} 个测量题项</summary>
    <div class="scaleItemChips">${activeScale.items.map((it,idx)=>`<span><b>${idx+1}.</b> ${e(it.name)}</span>`).join('')}</div>
   </details>`:''}
@@ -626,11 +632,11 @@ function renderStageContent(s,proj){
    <label>周期施测间隔（每隔几步测量一次） ${provBadge(proj,'eval_interval')}
     <input type="number" data-proj="eval_interval" min="1" max="${proj.n_steps}" value="${e(proj.eval_interval)}">
    </label>
-   <label>实际生效测量时间点
-    <input value="${mSteps.map(t=>'T'+t).join(' · ')}" disabled>
-   </label>`}
-   <label>缺失值科学处理原则
-    <input value="证据不足严格返回 null（不强行赋中立分）" disabled>
+   <div class="measureSchedule">计划测量时间点<output id="measureDates">${mSteps.map(t=>'T'+t).join(' · ')}</output></div>
+
+`}
+   <label>缺失值处理
+    <input value="证据不足时记为缺失值（null）" disabled>
    </label>
   </div>
   <p class="muted" style="font-size:12.5px">行为观测指标（自动全量采集）：无需额外配表，引擎在每一步自动记录曝光量、实际浏览率、点赞、评论、回复、转发、私信及关注关系变更。</p>`
@@ -643,7 +649,7 @@ function renderStageContent(s,proj){
  const pyJson=compilePythonConfig(proj,rt)
 
  return `<div class="stageIntro">检查材料、样本和测量安排。未采纳的建议不会写入导出配置或结构预演。</div>
-
+  ${selectedScale(proj)?`<div class="reviewScale"><b>自定义主量表 · ${e(selectedScale(proj).title)}（${selectedScale(proj).items.length} 题）</b><br>计划施测于 ${getMeasurementSteps(proj).map(t=>'T'+t).join(' · ')}。导出包包含量表、研究方案和单次运行配置。控制室结构预演不生成量表得分。</div>`:''}
  ${Object.keys(proj.assistantProposal||{}).length?`<div class="pendingBanner spread">仍有待确认的参数建议。${btn('showAdvice','核对建议','ai','link')}</div>`:''}
  ${audit.pendingFields.length?`<div class="pendingBanner spread">
   <div>
@@ -658,7 +664,7 @@ function renderStageContent(s,proj){
    <span><b>${iss.level==='conflict'?'设计冲突':iss.level==='missing'?'待补充项':'一致性提示'}：</b>${e(iss.text)}</span>
    ${btn('section:'+iss.stage,'前往第 '+(iss.stage+1)+' 步调整','arrow','link')}
   </div>`).join('')}
- </div>`:`<div class="cssNote"><b>方案一致性审阅通过</b>：研究议题、人口样本、环境机制、实验刺激与测量量表均已完整匹配，未发现参数冲突。</div>`}
+ </div>`:`<div class="cssNote"><b>未发现参数冲突。</b> 请结合研究问题核对样本和量表是否适用。</div>`}
 
  <div class="spread" style="margin-top:20px">
   <h3>1. 模型与运行环境绑定</h3>
@@ -690,7 +696,7 @@ function renderStageContent(s,proj){
  </tbody></table>
 
  <details class="advSettings" style="margin-top:16px">
-  <summary>实验复现控制与 Python 模拟引擎 1:1 生效配置（JSON）</summary>
+  <summary>实验复现参数与方案配置（JSON）</summary>
   <div class="fields" style="margin:12px 0">
    <label>主随机种子（<code>seed</code>）<input type="number" data-proj="seed" min="0" max="999999" value="${e(proj.seed)}"></label>
    <label>网络生成种子（<code>network_seed</code>）<input type="number" data-proj="network_seed" min="0" max="999999" value="${e(proj.network_seed)}"></label>
@@ -706,7 +712,7 @@ function renderStageContent(s,proj){
   </div>
   <div class="row wrap">
    ${btn('exportActiveMd','导出研究方案 (MD)','report','btn')}
-   ${btn('exportActiveJson','导出引擎配置 (JSON)','download','btn')}
+   ${btn('exportActiveJson',selectedScale(proj)?'导出配置和量表 (ZIP)':'导出引擎配置 (JSON)','download','btn')}
    ${btn('previewActiveProject','保存并进入控制室结构预演','play','btn primary')}
   </div>
  </div>`
