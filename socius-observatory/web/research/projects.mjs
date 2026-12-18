@@ -1,3 +1,4 @@
+import {selectedScale,assessmentBank} from './custom-scales.mjs'
 // SOCIUS Project Lifecycle, Python Engine Config Mapping, Design Auditor,
 // Honest Collaborative Design Assistant & Model Runtime Manager.
 import {e,btn,icon} from './ui.mjs'
@@ -123,7 +124,8 @@ export function createBlankProject(seq=1,overrides={}){
   cell_A2B2:'',
   intervention_post_count:4,
   // Stage 5: Observation & Scales
-  primary_scale_id:'job_likert_22', // 'job_likert_22' | 'dibao_likert_13'
+  primary_scale_id:'job_likert_22',
+  customScales:[],
   use_supplemental_4:false,
   eval_interval:3,
   // Stage 6: Reproducibility & Models
@@ -395,7 +397,8 @@ export function compilePythonConfig(proj,runtime=DEFAULT_RUNTIME){
  const simModel=proj.model_override_mode==='custom'?proj.simulation_model:(useUnified?runtime.unifiedModel:runtime.simulationModel)
  const synModel=proj.model_override_mode==='custom'?proj.synthesis_model:(useUnified?runtime.unifiedModel:runtime.synthesisModel)
  const assModel=proj.model_override_mode==='custom'?proj.assessment_model:(useUnified?runtime.unifiedModel:runtime.assessmentModel)
- const scalePath=proj.primary_scale_id==='dibao_likert_13'?'metrics/dibao_likert_with_demographic.json':'metrics/job_likert_with_demographic.json'
+ const custom=selectedScale(proj)
+ const scalePath=(custom?proj.cohortSource==='pool_jiangxi':proj.primary_scale_id==='dibao_likert_13')?'metrics/dibao_likert_with_demographic.json':'metrics/job_likert_with_demographic.json'
  const seedPosts=(proj.seed_posts_text||'').split('\n').map(x=>x.trim()).filter(Boolean)
  const mSteps=getMeasurementSteps(proj)
 
@@ -439,7 +442,7 @@ export function compilePythonConfig(proj,runtime=DEFAULT_RUNTIME){
   social_weight:Number(proj.social_weight),
   assessment_target_only:Boolean(proj.assessment_target_only),
   scale_path:scalePath,
-  assessment_scale_path:scalePath,
+  assessment_scale_path:custom?'assessment-scale.json':scalePath,
   supplemental_scale_path:proj.use_supplemental_4?'metrics/jiangxi_announcement.json':null,
   users_path:proj.cohortSource==='pool_cfps'?'data/case1_employment/factorial/full/agents_J01.jsonl':proj.cohortSource==='pool_jiangxi'?'data/case2_jiangxi/users.jsonl':null,
   factorial_condition:proj.paradigm==='factorial_2x2'?`${proj.factorA_name} × ${proj.factorB_name}`:null,
@@ -452,6 +455,7 @@ export function compilePythonConfig(proj,runtime=DEFAULT_RUNTIME){
    hypothesis:proj.hypothesis||null,
    cohort_provenance:proj.cohortMeta||{source:proj.cohortSource,label:proj.peopleSource||proj.cohortSource,n_users:proj.n_users},
    measurement_steps:mSteps,
+   ...(custom?{assessment_bank:assessmentBank(custom)}:{}),
    seed_posts:seedPosts,
    conditions:proj.paradigm==='exploratory'
     ? [{arm:'baseline',treatment:null}]
@@ -470,10 +474,29 @@ export function compilePythonConfig(proj,runtime=DEFAULT_RUNTIME){
  return JSON.stringify(engineConfig,null,2)
 }
 
+// Keep the study protocol alongside, but outside, the CLI's strict config schema.
+export function scaleBundle(proj,runtime=DEFAULT_RUNTIME){
+ const {socius_experiment_protocol:protocol,supplemental_scale_path,...config}=JSON.parse(compilePythonConfig(proj,runtime))
+ if(!protocol.assessment_bank)throw Error('请先选择自定义量表。')
+ const {assessment_bank,...plan}=protocol
+ return {
+  'engine-config.json':JSON.stringify(config,null,2),
+  [config.assessment_scale_path]:JSON.stringify(assessment_bank,null,2),
+  'protocol.json':JSON.stringify({...plan,supplemental_scale_path,assessment_scale_path:config.assessment_scale_path},null,2),
+  '研究方案.md':buildResearchProtocolMd(proj,runtime),
+  '使用说明.txt':[
+   '将压缩包解压到独立目录。正式运行前，请将 engine-config.json 中的 assessment_scale_path 指向同包的 assessment-scale.json，或在解压目录下运行并将其他相对路径改为有效路径。',
+   'scale_path 用于初始化人口，assessment_scale_path 用于后续施测。请确认人口文件和初始化量表匹配，另行准备样本、模型和运行环境。',
+   '单次运行配置按 eval_interval 施测，包含初测和最后一步。protocol.json 另存实验组别、刺激材料、附加测量时间点及补充题安排，这些需要对应的实验运行器执行。'
+  ].join('\n')
+ }
+}
+
 export function buildResearchProtocolMd(proj,runtime=DEFAULT_RUNTIME){
  const pObj=PARADIGMS.find(x=>x.id===proj.paradigm)||PARADIGMS[1]
  const est=estimateProjectResources(proj)
- const scaleName=proj.primary_scale_id==='dibao_likert_13'?'公共议题、社会分配与网络互动主量表（13 题）':'青年就业、工作压力与经济心态量表（22 题）'
+ const custom=selectedScale(proj)
+ const scaleName=custom?custom.title+'（自定义，'+custom.items.length+' 题）':proj.primary_scale_id==='dibao_likert_13'?'公共议题、社会分配与网络互动主量表（13 题）':'青年就业、工作压力与经济心态量表（22 题）'
  return `# SOCIUS 实验研究方案：${proj.title}
 
 ## 1. 研究目的与设计类型

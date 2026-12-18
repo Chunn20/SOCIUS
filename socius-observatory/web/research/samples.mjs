@@ -1,4 +1,5 @@
 import {e,btn,icon,empty} from './ui.mjs'
+import {helpNote,helpButton} from './field-help.mjs'
 import {header,code} from './core.mjs'
 
 const SURVEY_COLORS=['#8DABFF','#76D6B8','#A5B8FF','#87CBB9']
@@ -469,16 +470,18 @@ function builderView(s){
   </div>`
  }else if(st===2){
   body=`<h3>第三步 · 配置研究样本</h3>
-  <div class="fields">
-   <label>目标样本规模 N<input id="cbTargetN" type="number" min="4" max="150" value="${e(b.targetN)}"></label>
+  <div class="sampleInputs">
+   <label>目标样本量（人）<input id="cbTargetN" type="number" min="4" max="150" value="${e(b.targetN)}"></label>
    <label>抽样方式<select id="cbMethod">${[['stratified','分层抽样（按数据来源 × 性别比例）'],['random','确定性随机抽样'],['manual',`使用画像浏览器手动精选（当前已选 ${selCount} 人）`]].map(([k,l])=>`<option value="${k}" ${b.method===k?'selected':''}>${l}</option>`).join('')}</select></label>
-   <label>随机种子 seed<input id="cbSeed" type="number" min="1" max="99999" value="${e(b.seed)}"></label>
+   <div class="guidedField"><div class="guidedTitle"><label for="cbSeed">随机种子</label>${helpButton('seed')}</div>
+    <input id="cbSeed" type="number" min="1" max="99999" value="${e(b.seed)}" ${b.method==='manual'?'disabled':''}></div>
   </div>
-  <div class="fields">
-   <label>自定义研究属性键（选填）<input id="cbAttrKey" value="${e(b.customAttrKey||'')}" placeholder="如 study_cohort"></label>
+  ${helpNote('seed')}
+  <div class="sampleInputs sampleAttrs">
+   <label>自定义研究属性名（选填）<input id="cbAttrKey" value="${e(b.customAttrKey||'')}" placeholder="如 study_cohort"></label>
    <label>自定义研究属性值（选填）<input id="cbAttrVal" value="${e(b.customAttrVal||'')}" placeholder="如 baseline_2026"></label>
   </div>
-  <p class="muted">当前符合条件候选池共 <b>${res.eligibleCount}</b> 人（来自 ${res.baseCount} 人基础池），按当前配置实际可抽得 <b>${res.sampled.length}</b> 人。</p>`
+  <p class="sampleCount">基础池 ${res.baseCount} 人，符合条件 <b>${res.eligibleCount}</b> 人，当前可抽取 <b>${res.sampled.length}</b> 人。</p>`
  }else if(st===3){
   const n=Math.max(1,res.sampled.length)
   const pct=x=>Math.round(x*100/n)+'%'
