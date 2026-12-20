@@ -79,9 +79,6 @@ export function brand(){
    </div>
   </section>
 
-  <!-- Quiet breathing space while twin worlds dissolve cleanly into pure charcoal -->
-  <div class="closingBreath" aria-hidden="true"></div>
-
   <!-- SCENE 5: 品牌宣言收尾 + 学术索引式研究案例（纯净炭黑背景） -->
   <section class="chapter actClosing" id="actClosing">
    <div class="brandInner closingWrap">
@@ -202,12 +199,12 @@ export function mountBrand(){
    const maxScroll=Math.max(1,doc.scrollHeight-window.innerHeight)
    const p=Math.max(0,Math.min(1,window.scrollY/maxScroll))
    sandbox?.setScrollProgress(p)
-   const activeCh=p<0.10?0:p<0.28?1:p<0.47?2:p<0.80?3:4
+   const activeCh=p<0.12?0:p<0.33?1:p<0.54?2:p<0.82?3:4
    ticks.forEach((d,i)=>d.classList.toggle('on',i===activeCh))
    const root=document.getElementById('brandScroll')
    if(root){
-     root.classList.toggle('inWideStage',p>0.46&&p<0.84)
-     root.classList.toggle('inPureClosing',p>=0.84)
+     root.classList.toggle('inWideStage',p>0.52&&p<0.85)
+     root.classList.toggle('inPureClosing',p>=0.85)
    }
  }
  window.addEventListener('scroll',scrollHandler,{passive:true})

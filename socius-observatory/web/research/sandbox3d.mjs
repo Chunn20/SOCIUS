@@ -625,11 +625,11 @@ export async function createSandbox3D(container, callbacks = {}) {
     }
     const fGeo = new THREE.BufferGeometry()
     fGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(followEdges.length * 6), 3))
-    const fMat = new THREE.LineBasicMaterial({ color: 0x565e75, transparent: true, opacity: 0 })
+    const fMat = new THREE.LineBasicMaterial({ color: 0x8fa4d8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
 
     const pGeo = new THREE.BufferGeometry()
     pGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(propEdges.length * 6), 3))
-    const pMat = new THREE.LineBasicMaterial({ color: accentHex, transparent: true, opacity: 0 })
+    const pMat = new THREE.LineBasicMaterial({ color: accentHex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
 
     netGroup.add(new THREE.LineSegments(fGeo, fMat), new THREE.LineSegments(pGeo, pMat))
     root.add(netGroup)
@@ -667,7 +667,7 @@ export async function createSandbox3D(container, callbacks = {}) {
   const spotTieIndices = [1, 3, 6, 9, 13]
   const spotTieGeo = new THREE.BufferGeometry()
   spotTieGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(spotTieIndices.length * 6), 3))
-  const spotTieMat = new THREE.LineBasicMaterial({ color: 0x9ab4ff, transparent: true, opacity: 0 })
+  const spotTieMat = new THREE.LineBasicMaterial({ color: 0xb4c8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
   const spotTieLines = new THREE.LineSegments(spotTieGeo, spotTieMat)
   worldA.root.add(spotTieLines)
 
@@ -713,17 +713,17 @@ export async function createSandbox3D(container, callbacks = {}) {
     ripples.push({ parent, mesh, mat, r: 0.24, maxR })
   }
 
-  function spawnArc(parent, ax, az, bx, bz, color = 0x8dabff, yBase = 1.3) {
+  function spawnArc(parent, ax, az, bx, bz, color = 0xa8c2ff, yBase = 1.35) {
     const start = new THREE.Vector3(ax, yBase, az)
     const end = new THREE.Vector3(bx, yBase, bz)
-    const mid = new THREE.Vector3((ax + bx) / 2, yBase + 1.4 + Math.min(1.6, start.distanceTo(end) * 0.22), (az + bz) / 2)
+    const mid = new THREE.Vector3((ax + bx) / 2, yBase + 1.5 + Math.min(1.6, start.distanceTo(end) * 0.22), (az + bz) / 2)
     const curve = new THREE.QuadraticBezierCurve3(start, mid, end)
-    const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(20))
-    const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.68 })
+    const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24))
+    const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
     const line = new THREE.Line(geo, mat)
     const dotMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.075, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xf4f5f8 })
+      new THREE.SphereGeometry(0.08, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xf4f7ff, toneMapped: false })
     )
     parent.add(line, dotMesh)
     arcs.push({ parent, line, geo, mat, dotMesh, curve, t: 0 })
@@ -735,16 +735,16 @@ export async function createSandbox3D(container, callbacks = {}) {
     for (const a of campus.agents) {
       if (Math.hypot(a.x - x, a.z - z) < 7.2) {
         a.state = 'receiving'
-        a.receiveTimer = 150
-        a.wait = 85
+        a.receiveTimer = 140
+        a.wait = 80
         a.group.rotation.y = Math.atan2(x - a.x, z - a.z)
         reacted.push(a)
       }
     }
-    const arcCount = disperse ? Math.min(3, reacted.length) : Math.min(6, reacted.length)
+    const arcCount = disperse ? Math.min(2, reacted.length) : Math.min(4, reacted.length)
     for (let k = 0; k < arcCount; k++) {
       const src = reacted[k]
-      const dst = campus.agents[(campus.agents.indexOf(src) + (disperse ? 7 : 2)) % campus.agents.length]
+      const dst = campus.agents[(campus.agents.indexOf(src) + (disperse ? 7 : 3)) % campus.agents.length]
       spawnArc(campus.root, src.x, src.z, dst.x, dst.z, accentHex)
     }
   }
@@ -759,13 +759,13 @@ export async function createSandbox3D(container, callbacks = {}) {
     if (selectedIdx >= 0) showAgentLabel(selectedIdx)
   }
 
-  // 5-Stage Smooth Camera Keyframes aligned to 685dvh total scroll height (with sticky 215dvh Act 3 runway + 48dvh breath)
+  // 5-Stage Smooth Camera Keyframes aligned directly to 5 scenes (direct transition from Act 3 Fork -> Act 5 Closing)
   const KEYFRAMES = [
     { p: 0.00, pos: new THREE.Vector3(21.5, 14.8, 24.0), look: new THREE.Vector3(-7.0, 0.7, 1.4) },
-    { p: 0.18, pos: new THREE.Vector3(8.6, 5.2, 11.4),   look: new THREE.Vector3(-3.4, 1.0, 0.7) },
-    { p: 0.36, pos: new THREE.Vector3(14.5, 13.0, 20.5), look: new THREE.Vector3(-5.2, 0.8, 0.4) },
-    { p: 0.57, pos: new THREE.Vector3(0.0, 24.5, 38.0),  look: new THREE.Vector3(0.0, 2.4, -0.5) },
-    { p: 0.74, pos: new THREE.Vector3(0.0, 25.5, 39.5),  look: new THREE.Vector3(0.0, 2.2, -0.5) },
+    { p: 0.21, pos: new THREE.Vector3(8.6, 5.2, 11.4),   look: new THREE.Vector3(-3.4, 1.0, 0.7) },
+    { p: 0.42, pos: new THREE.Vector3(14.5, 13.0, 20.5), look: new THREE.Vector3(-5.2, 0.8, 0.4) },
+    { p: 0.64, pos: new THREE.Vector3(0.0, 25.5, 39.5),  look: new THREE.Vector3(0.0, 3.0, -0.5) },
+    { p: 0.78, pos: new THREE.Vector3(0.0, 26.5, 41.0),  look: new THREE.Vector3(0.0, 2.8, -0.5) },
     { p: 1.00, pos: new THREE.Vector3(0.0, 34.0, 48.0),  look: new THREE.Vector3(0.0, 1.6, 0.0) }
   ]
 
@@ -991,9 +991,9 @@ export async function createSandbox3D(container, callbacks = {}) {
     camera.position.copy(curPos)
     camera.lookAt(curLook)
 
-    // 1. Scene 2 (解构社会): Spotlight relational ties fade in around p=0.10..0.26
-    const deconstructT = smootherstep((scrollCur - 0.10) / 0.07) * (1 - smootherstep((scrollCur - 0.24) / 0.07))
-    spotTieMat.opacity = deconstructT * 0.52
+    // 1. Scene 2 (解构社会): Spotlight relational ties fade in around p=0.12..0.30
+    const deconstructT = smootherstep((scrollCur - 0.12) / 0.07) * (1 - smootherstep((scrollCur - 0.28) / 0.07))
+    spotTieMat.opacity = deconstructT * 0.48
     if (deconstructT > 0.01) {
       const sArr = spotTieGeo.attributes.position.array
       const a0 = worldA.agents[0]
@@ -1005,19 +1005,18 @@ export async function createSandbox3D(container, callbacks = {}) {
       spotTieGeo.attributes.position.needsUpdate = true
     }
 
-    // 2. Scene 4 (实验社会): Smooth continuous parallel fork (0 -> 1 around p=0.43..0.58), holds calmly during sticky runway (0.58..0.74)
-    const forkT = smootherstep((scrollCur - 0.43) / 0.15)
+    // 2. Scene 4 (实验社会): Smooth parallel fork (0 -> 1 around p=0.49..0.64), holds cleanly during sticky runway (0.64..0.78)
+    const forkT = smootherstep((scrollCur - 0.49) / 0.15)
     const splitX = forkT * 11.8
     worldA.root.position.x = -splitX
     worldB.root.position.x = splitX
 
     const worldBReveal = smootherstep((forkT - 0.18) / 0.50)
 
-    // 3. Silent breath -> Scene 5 (品牌宣言收尾):
-    //    Buildings dissolve (p=0.73..0.83) -> tiny relation nodes float (p=0.74..0.87) -> COMPLETE fade to pure charcoal by p=0.88!
-    const masterFade = 1 - smootherstep((scrollCur - 0.78) / 0.10)
-    const archDissolve = 1 - smootherstep((scrollCur - 0.73) / 0.09)
-    const netAlpha = smootherstep((scrollCur - 0.73) / 0.06) * masterFade
+    // 3. Direct smooth fadeout into Scene 5 (品牌宣言收尾): completes to pure charcoal #0C0D11 by p=0.89!
+    const masterFade = 1 - smootherstep((scrollCur - 0.78) / 0.11)
+    const archDissolve = 1 - smootherstep((scrollCur - 0.76) / 0.09)
+    const netAlpha = smootherstep((scrollCur - 0.76) / 0.05) * masterFade
 
     worldA.root.visible = masterFade > 0.008
     worldB.root.visible = worldBReveal > 0.01 && masterFade > 0.008
@@ -1027,7 +1026,7 @@ export async function createSandbox3D(container, callbacks = {}) {
     worldB.setArchitectureOpacity(worldBReveal * archDissolve * masterFade)
     worldB.setAgentsOpacity(worldBReveal * masterFade * (1 - netAlpha * 0.55))
 
-    const condTitleAlpha = smootherstep((forkT - 0.55) / 0.35) * (1 - smootherstep((scrollCur - 0.74) / 0.06))
+    const condTitleAlpha = smootherstep((forkT - 0.55) / 0.35) * (1 - smootherstep((scrollCur - 0.78) / 0.06))
     titleA.mat.opacity = condTitleAlpha
     titleB.mat.opacity = condTitleAlpha
 
