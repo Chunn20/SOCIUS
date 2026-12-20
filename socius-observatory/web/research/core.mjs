@@ -4,7 +4,7 @@ export const groups=['无通报组','早通报组','晚通报组']
 export const palette=['#4B6B94','#2E8B78','#C26D32','#7E57B5']
 export const light=['#8FB8E8','#6ED6BE','#F2AE72','#C4A3EE']
 export const origins={demo:'结构预演草稿',historical:'历史真实实验',remote:'后端记录',imported:'目录导入记录'}
-export const nav=[['home','研究工作台','grid'],['samples','数字人口样本库','data'],['design','实验设计','design'],['studio','模拟控制室','studio'],['analysis','实验分析','chart']]
+export const nav=[['home','研究工作台','grid'],['samples','数字人口样本库','data'],['design','实验设计','design'],['studio','模拟控制室','studio'],['analysis','实验分析','chart'],['research','研究与验证','book']]
 export function group(r){return r.label||groups[['none','early','late'].indexOf(r.groupId)]||r.id}
 export const T=t=>'T'+t
 export const frame=(s,i=s.group,t=s.t)=>at(s.runs[i],t)

@@ -11,12 +11,15 @@ import {bindCanvas,zoom} from './network.mjs'
 import {mountCoach,saveInput,coachAction} from './coach.mjs'
 import {work} from './work.mjs'
 import {
- DEFAULT_RUNTIME,createBlankProject,normalizeProject,
+ DEFAULT_RUNTIME,ALL_PLATFORM_ACTIONS,createBlankProject,normalizeProject,syncProjectFromPlatformEnv,
  cloneCaseAsProject,migrateLegacyEntry,toStudioPreviewConfig,
  scaleBundle,compileCliEngineConfig,compilePythonConfig,buildResearchProtocolMd,renderRuntimeModal
 } from './projects.mjs'
 import {samplesPage,computeBuilderResult} from './samples.mjs'
 import {analysis,exportRun} from './analytics.mjs'
+import {researchPage} from './research-page.mjs'
+import {getCandidateAgentsForProject,buildHistoricalVisionData,renderAgentVisionInspector} from './agent-vision.mjs'
+import {HUMAN_BENCHMARK_TEMPLATE,parseBenchmarkFile} from './validity.mjs'
 import {createDataAPI,parseRunFiles} from '../socialsim/data.mjs'
 import {intake} from './intake.mjs'
 import {parseDataset} from './import.mjs'
@@ -29,7 +32,7 @@ const storage='socius.platform.v2',legacyStorage='qingjing.socialsim.round3.v1'
 let timer,note,watch,epoch=0,histToken=0,catalog=[]
 const historicalCache=new Map()
 const defaultDraft=()=>({...structuredClone(preset),title:'自定义社会模拟实验 1'})
-const base={paths:'event',pathId:'',eventId:'',inbox:'all',parallel:'macro',id:'',name:'',runs:[],group:0,t:0,uid:'',page:'brand',tab:'profile',scope:'all',view:'feed',layer:'all',filter:'all',q:'',pins:{},camera:[0,0,1],rate:1,metric:'check',section:0,hidden:[],from:0,mode:'overview',colorMode:'score',scaleItem:'',loadingExp:false,expError:'',pendingCaseId:'',historicalCases:[],historicalMeta:null,samplePools:[],scalesCatalog:[],runtimeStatus:null,runtimeConfig:structuredClone(DEFAULT_RUNTIME),projects:[],activeProjectId:'',activeProject:createBlankProject(1),assistantDraft:'',sampleSubView:'overview',sampleFilter:{source:'all',gender:'all',age:'all',q:''},inspectedAgentId:'',selectedCohortIds:[],customImportedPeople:[],savedCohorts:[],draft:defaultDraft(),cfg:defaultDraft(),cohortBuilder:{step:0,minAge:'',maxAge:'',gender:'all',eduQ:'',constraintNote:'',sources:['cfps_youth','jiangxi_anon'],useImported:false,targetN:30,method:'stratified',seed:42,customAttrKey:'',customAttrVal:'',cohortName:'自定义研究人群'}}
+const base={paths:'event',pathId:'',eventId:'',inbox:'all',parallel:'macro',id:'',name:'',runs:[],group:0,t:0,uid:'',page:'brand',tab:'profile',scope:'all',view:'feed',layer:'all',filter:'all',q:'',pins:{},camera:[0,0,1],rate:1,metric:'check',section:0,hidden:[],from:0,mode:'overview',colorMode:'score',scaleItem:'',loadingExp:false,expError:'',pendingCaseId:'',historicalCases:[],historicalMeta:null,samplePools:[],scalesCatalog:[],runtimeStatus:null,runtimeConfig:structuredClone(DEFAULT_RUNTIME),projects:[],activeProjectId:'',activeProject:createBlankProject(1),assistantDraft:'',sampleSubView:'overview',sampleFilter:{source:'all',gender:'all',age:'all',q:''},inspectedAgentId:'',selectedCohortIds:[],customImportedPeople:[],savedCohorts:[],platformSubTab:'feed',feedPerspective:'participant',selectedStimulusId:'',platformPreviewStep:null,visionAgentId:'',visionRepMode:'structured_json',visionBackendCache:null,externalBenchmark:null,draft:defaultDraft(),cfg:defaultDraft(),cohortBuilder:{step:0,minAge:'',maxAge:'',gender:'all',eduQ:'',constraintNote:'',sources:['cfps_youth','jiangxi_anon'],useImported:false,targetN:30,method:'stratified',seed:42,customAttrKey:'',customAttrVal:'',cohortName:'自定义研究人群'}}
 const s=structuredClone(base)
 try{const saved=sessionStorage.getItem('socius.coach.open');if(saved!==null)s.coachOpen=saved==='true'}catch{}
 let db={current:'',entries:[],projects:[],activeProjectId:'',runtimeConfig:structuredClone(DEFAULT_RUNTIME),positions:{},savedCohorts:[]}
@@ -106,6 +109,10 @@ function load(entry,runs=null,historicalMeta=null){
    customImportedPeople:s.customImportedPeople||[],sampleSubView:s.sampleSubView||'overview',
    sampleFilter:s.sampleFilter||{source:'all',gender:'all',age:'all',q:''},
    inspectedAgentId:s.inspectedAgentId||'',cohortBuilder:s.cohortBuilder,
+   platformSubTab:s.platformSubTab||'feed',feedPerspective:s.feedPerspective||'participant',selectedStimulusId:s.selectedStimulusId||'',
+   platformPreviewStep:s.platformPreviewStep,visionAgentId:s.visionAgentId||'',
+   visionRepMode:s.visionRepMode||'structured_json',visionBackendCache:s.visionBackendCache,
+   externalBenchmark:s.externalBenchmark,
    draft:structuredClone(s.draft||cfg)
  }
  Object.assign(s,structuredClone(base),kept,{
@@ -147,6 +154,40 @@ async function fetchScalesCatalog(){
    s.scalesCatalog=data.scales||[]
    if(s.page==='design')render(true)
  }catch{}
+}
+let visionReqToken=0
+async function fetchVisionPreview(){
+ const proj=normalizeProject(s.activeProject)
+ const env=proj.platformEnv
+ const agents=getCandidateAgentsForProject(s,proj)
+ const uid=agents.some(a=>a.user_id===s.visionAgentId)?s.visionAgentId:(agents[0]?.user_id||'')
+ const agent=agents.find(a=>a.user_id===uid)||agents[0]
+ if(!agent)return
+ const defaultStep=(proj.paradigm==='timing_3arm'?proj.early_step:proj.intervention_step)||4
+ const step=Math.max(1,Math.min(proj.n_steps||12,Number(s.platformPreviewStep??defaultStep)))
+ const cacheKey=`${proj.id}:${uid}:${step}:${JSON.stringify(env)}:${proj.recommendation_count}:${proj.popularity_weight}:${proj.recency_weight}:${proj.interest_weight}`
+ if(s.visionBackendCache?.key===cacheKey)return
+ const myTok=++visionReqToken
+ try{
+   const res=await fetch('/api/v1/preview/agent-input',{
+     method:'POST',
+     headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({project:proj,platformEnv:env,agent,step})
+   })
+   if(!res.ok)return
+   const data=await res.json()
+   if(myTok!==visionReqToken)return
+   s.visionBackendCache={key:cacheKey,data}
+   if(s.page==='design'&&s.section===2&&s.platformSubTab==='vision')render(true)
+ }catch{}
+}
+function refreshLiveFeedInPlace(){
+ const tmp=document.createElement('template')
+ tmp.innerHTML=work(s)
+ for(const sel of ['.sfViewport','.plAlignCard','.plAlignDetails .alignList','.plTopBanner','.stimPills']){
+   const cur=app.querySelector(sel),nxt=tmp.content.querySelector(sel)
+   if(cur&&nxt)cur.replaceWith(nxt)
+ }
 }
 async function fetchRuntimeStatus(){
  try{
@@ -251,9 +292,11 @@ function render(keep=true,anim=''){
  const anchor=keep&&top?.scrollTop>10?[...top.querySelectorAll('article')].find(x=>x.getBoundingClientRect().bottom>top.getBoundingClientRect().top):null
  const pos=anchor?.getBoundingClientRect().top
  app.className=(s.page==='brand'?'brandPage':(s.page==='studio'&&s.runs?.length&&!s.loadingExp&&!s.expError)?'dark':'day')+' '+anim
- app.innerHTML=s.page==='brand'?brand():s.page==='studio'?studio(s):s.page==='analysis'?analysis(s):s.page==='samples'?samplesPage(s):work(s)
- if(s.page==='design'&&s.coachOpen==null&&s.activeProject.collabMode!=='manual')s.coachOpen=true
+ app.innerHTML=s.page==='brand'?brand():s.page==='research'?researchPage(s):s.page==='studio'?studio(s):s.page==='analysis'?analysis(s):s.page==='samples'?samplesPage(s):work(s)
+ if(s.page==='design'&&s.section===2&&s.coachOpen==null)s.coachOpen=false
+ if(s.page==='design'&&s.section!==2&&s.coachOpen==null&&s.activeProject.collabMode!=='manual')s.coachOpen=true
  mountCoach(s)
+ if(s.page==='design'&&s.section===2&&s.platformSubTab==='vision')fetchVisionPreview()
  for(const [id,y] of offsets){const el=document.getElementById(id);if(el)el.scrollTop=y}
  if(s.page==='design'&&matchMedia('(max-width:700px)').matches){
    app.querySelector('.stagePill.on')?.scrollIntoView({inline:'center',block:'nearest'})
@@ -784,7 +827,142 @@ async function act(cmd){
    load(found);save();modal.close();return go(a==='openAnalysis'?'analysis':'studio')
  }
  case 'design':if(v){const p=(s.projects||[]).find(x=>x.id===v);if(p){s.activeProject=normalizeProject(p);s.activeProjectId=p.id}}s.section=0;save();return go('design')
- case 'section':s.section=n;history.replaceState(null,'','#design/'+(n+1));return render(false)
+ case 'section':s.section=n;if(n===2&&s.coachOpen)s.coachOpen=false;history.replaceState(null,'','#design/'+(n+1));return render(false)
+ case 'jumpVision':{
+   s.section=2;s.platformSubTab='vision';s.coachOpen=false
+   history.replaceState(null,'','#design/3')
+   render(false);fetchVisionPreview();return
+ }
+ case 'jumpCompare':{
+   s.section=2;s.platformSubTab='compare';s.coachOpen=false
+   history.replaceState(null,'','#design/3')
+   return render(false)
+ }
+ case 'plPerspective':{
+   s.feedPerspective=v
+   return render(true)
+ }
+ case 'plSetVar':{
+   const proj=normalizeProject(s.activeProject)
+   proj.manipulatedVariable=v
+   if(v==='show_likes'){
+     proj.paradigm='platform_cue'
+     proj.provenance.paradigm='researcher'
+     toast('已将「点赞数量可见性」设为实验变量（对照组显示 vs 实验组隐藏）')
+   }else{
+     proj.paradigm='single_factor'
+     toast('已切换为信息干预对照')
+   }
+   s.visionBackendCache=null
+   normalizeProject(proj);syncActiveProject();save()
+   return render(true)
+ }
+ case 'plSubTab':{
+   s.platformSubTab=v
+   if(v==='vision')s.visionBackendCache=null
+   render(false)
+   if(v==='vision')fetchVisionPreview()
+   return
+ }
+ case 'plSelectStim':{
+   s.selectedStimulusId=decodeURIComponent(v)
+   return render(true)
+ }
+ case 'plAddStimulus':{
+   const proj=normalizeProject(s.activeProject)
+   const list=proj.platformEnv.stimuli||[]
+   const isInt=v==='intervention'
+   const newId=`stim_${String(list.length+1).padStart(2,'0')}_${Math.random().toString(36).slice(2,5)}`
+   const stepDef=isInt?(proj.paradigm==='timing_3arm'?proj.early_step:proj.intervention_step)||4:0
+   list.push({
+     post_id:newId,
+     author_id:isInt?'official_notice':`author_${list.length+1}`,
+     author_name:isInt?'官方信息发布方':`社区讨论者 ${list.length+1}`,
+     author_role:isInt?'官方机构':'普通用户',
+     verified_badge:isInt,
+     text:isInt?'【新增干预材料】请在此录入向实验组投放的官方通报、辟谣或平台提示正文。':'请在此录入新的社交媒体刺激帖子正文，右侧信息流将实时同步。',
+     topic:proj.topic||'公共讨论',
+     likes:isInt?50:15,reposts:isInt?20:4,comment_count:0,
+     created_step:stepDef,modality:'text',image_caption:'',
+     fact_check_label:isInt?`干预投放 · T${stepDef}`:'',
+     is_intervention:isInt,inject_step:stepDef,comments:[]
+   })
+   proj.platformEnv.stimuli=list
+   s.selectedStimulusId=newId
+   s.visionBackendCache=null
+   syncProjectFromPlatformEnv(proj);syncActiveProject();save()
+   toast(isInt?'已新增一条干预刺激帖':'已新增一条背景讨论帖')
+   return render(true)
+ }
+ case 'plDelStim':{
+   const proj=normalizeProject(s.activeProject),sid=decodeURIComponent(v)
+   proj.platformEnv.stimuli=(proj.platformEnv.stimuli||[]).filter(p=>p.post_id!==sid)
+   s.selectedStimulusId=proj.platformEnv.stimuli[0]?.post_id||''
+   s.visionBackendCache=null
+   syncProjectFromPlatformEnv(proj);syncActiveProject();save()
+   return render(true)
+ }
+ case 'plAddComment':{
+   const proj=normalizeProject(s.activeProject),sid=decodeURIComponent(v)
+   const target=(proj.platformEnv.stimuli||[]).find(p=>p.post_id===sid)
+   if(!target)return
+   target.comments=target.comments||[]
+   target.comments.push({comment_id:'c_'+Date.now().toString(36),author_name:`评论者 ${target.comments.length+1}`,author_role:'普通用户',text:'请补充这条预设评论的正文内容。'})
+   target.comment_count=Math.max(Number(target.comment_count||0),target.comments.length)
+   s.visionBackendCache=null
+   syncProjectFromPlatformEnv(proj);syncActiveProject();save()
+   return render(true)
+ }
+ case 'plDelComment':{
+   const proj=normalizeProject(s.activeProject),sid=decodeURIComponent(v),ci=Number(t)
+   const target=(proj.platformEnv.stimuli||[]).find(p=>p.post_id===sid)
+   if(!target)return
+   target.comments=(target.comments||[]).filter((_,i)=>i!==ci)
+   s.visionBackendCache=null
+   syncProjectFromPlatformEnv(proj);syncActiveProject();save()
+   return render(true)
+ }
+ case 'plToggleAction':{
+   const proj=normalizeProject(s.activeProject)
+   const cur=new Set(proj.platformEnv.allowed_actions||[])
+   if(cur.has(v))cur.delete(v);else cur.add(v)
+   proj.platformEnv.allowed_actions=ALL_PLATFORM_ACTIONS.filter(a=>cur.has(a))
+   s.visionBackendCache=null
+   syncProjectFromPlatformEnv(proj);syncActiveProject();save()
+   return render(true)
+ }
+ case 'plRankMode':{
+   const proj=normalizeProject(s.activeProject)
+   proj.platformEnv.ranking_mode=v
+   s.visionBackendCache=null
+   syncProjectFromPlatformEnv(proj);syncActiveProject();save()
+   return render(true)
+ }
+ case 'plRefreshVision':{
+   s.visionBackendCache=null
+   render(true);fetchVisionPreview();return
+ }
+ case 'visionMode':{
+   s.visionRepMode=v
+   if(modal.open&&modal.querySelector('.avRoot[data-vision-mode="historical"]')){
+     const hdata=buildHistoricalVisionData(s.runs[s.group],frame(s),s.uid)
+     return open('Agent 视野检查器 · 历史真实输入核对',renderAgentVisionInspector(s,null,{mode:'historical',historicalData:hdata}))
+   }
+   return render(true)
+ }
+ case 'openHistoricalVision':{
+   if(!s.runs?.length)return
+   const hdata=buildHistoricalVisionData(s.runs[s.group],frame(s),s.uid)
+   if(!hdata)return toast('当前步未找到该智能体快照')
+   return open('Agent 视野检查器 · 历史真实输入核对',renderAgentVisionInspector(s,null,{mode:'historical',historicalData:hdata}))
+ }
+ case 'valDownloadTpl':return download('socius-human-benchmark-template.csv',HUMAN_BENCHMARK_TEMPLATE,'text/csv;charset=utf-8')
+ case 'valPickFile':return $('#valBenchmarkFile')?.click()
+ case 'valClearBench':{
+   s.externalBenchmark=null
+   toast('已清除外部实证基线')
+   return render(true)
+ }
  case 'resetDraft':s.draft=structuredClone(s.temp?preset:s.cfg);break
  case 'removeFile':delete s.draft[v];delete s.draft[v+'Source'];if(v==='people')delete s.draft.cohortMeta;break
  case 'run':{
@@ -896,12 +1074,53 @@ document.addEventListener('input',ev=>{
    }
  }
  if(x.id==='assistantInput'){saveInput(s,x.value);return}
+ if(x.dataset.stim&&!ev.isComposing&&x.tagName!=='SELECT'){
+   const proj=normalizeProject(s.activeProject)
+   const target=(proj.platformEnv.stimuli||[]).find(p=>p.post_id===x.dataset.stimId)
+   if(target){
+     const field=x.dataset.stim
+     target[field]=x.type==='number'?(x.value===''?0:Math.max(0,+x.value)):x.value
+     s.visionBackendCache=null
+     syncProjectFromPlatformEnv(proj);syncActiveProject();save()
+     refreshLiveFeedInPlace()
+   }
+   return
+ }
+ if(x.dataset.cmtField&&!ev.isComposing){
+   const proj=normalizeProject(s.activeProject)
+   const target=(proj.platformEnv.stimuli||[]).find(p=>p.post_id===x.dataset.stimId)
+   const ci=Number(x.dataset.cmtIdx)
+   if(target?.comments?.[ci]){
+     target.comments[ci][x.dataset.cmtField]=x.value
+     s.visionBackendCache=null
+     syncProjectFromPlatformEnv(proj);syncActiveProject();save()
+     refreshLiveFeedInPlace()
+   }
+   return
+ }
+ if(x.id==='harnessMaxCalls'&&!ev.isComposing){
+   const proj=normalizeProject(s.activeProject)
+   proj.harness.max_llm_calls=Math.max(100,+x.value||2000)
+   syncActiveProject();save();return
+ }
+ if(x.id==='harnessSeeds'&&!ev.isComposing){
+   const proj=normalizeProject(s.activeProject)
+   const parsed=x.value.split(/[,，\s]+/).map(n=>Number(n)).filter(n=>Number.isInteger(n)&&n>=0)
+   if(parsed.length)proj.harness.seeds=parsed
+   syncActiveProject();save();return
+ }
  if(x.dataset.proj&&!ev.isComposing&&x.tagName!=='SELECT'){
    const key=x.dataset.proj
    const val=(x.type==='number'||x.type==='range')?(x.value===''?'':+x.value):x.value
    s.activeProject[key]=val
    s.activeProject.provenance[key]='researcher'
+   s.visionBackendCache=null
    syncActiveProject();save()
+   if(s.page==='design'&&s.section===2){
+     refreshLiveFeedInPlace()
+     if(x.type==='range'){const b=x.closest('label')?.querySelector('span b');if(b)b.textContent=x.value}
+     return
+   }
    const bp=$('#draftInfo');if(bp){
      const tmp=document.createElement('template');tmp.innerHTML=work(s,false,true)
      bp.replaceWith(tmp.content.firstElementChild)
@@ -913,6 +1132,56 @@ document.addEventListener('input',ev=>{
 document.addEventListener('change',async ev=>{
  const x=ev.target
  try{
+   if(x.id==='valBenchmarkFile'&&x.files.length){
+     const file=x.files[0]
+     if(file.size>2097152)throw Error('基准文件上限 2 MiB')
+     s.externalBenchmark=parseBenchmarkFile(file.name,await file.text())
+     toast('已载入外部实证基线：'+file.name+'（'+s.externalBenchmark.rows.length+' 行）')
+     return render(true)
+   }
+   if(x.dataset.cue){
+     const proj=normalizeProject(s.activeProject)
+     proj.platformEnv.cues[x.dataset.cue]=x.checked
+     s.visionBackendCache=null
+     syncActiveProject();save()
+     return render(true)
+   }
+   if(x.dataset.stimChk){
+     const proj=normalizeProject(s.activeProject)
+     const target=(proj.platformEnv.stimuli||[]).find(p=>p.post_id===x.dataset.stimId)
+     if(target){
+       target[x.dataset.stimChk]=x.checked
+       s.visionBackendCache=null
+       syncProjectFromPlatformEnv(proj);syncActiveProject();save()
+       return render(true)
+     }
+   }
+   if(x.dataset.stim&&x.tagName==='SELECT'){
+     const proj=normalizeProject(s.activeProject)
+     const target=(proj.platformEnv.stimuli||[]).find(p=>p.post_id===x.dataset.stimId)
+     if(target){
+       const field=x.dataset.stim
+       target[field]=field==='is_intervention'?(x.value==='true'):x.value
+       if(field==='is_intervention'&&target.is_intervention&&!target.inject_step){
+         target.inject_step=proj.intervention_step||4
+       }
+       s.visionBackendCache=null
+       syncProjectFromPlatformEnv(proj);syncActiveProject();save()
+       return render(true)
+     }
+   }
+   if(x.id==='plPreviewStep'){
+     s.platformPreviewStep=+x.value
+     s.visionBackendCache=null
+     render(true)
+     if(s.platformSubTab==='vision')fetchVisionPreview()
+     return
+   }
+   if(x.id==='visionAgentSelect'){
+     s.visionAgentId=x.value
+     s.visionBackendCache=null
+     render(true);fetchVisionPreview();return
+   }
    if(x.id==='scaleFile')return uploadScale(x)
    if(x.id==='rememberUpload'){s.rememberUpload=x.checked;return}
    if(x.dataset.rememberScale){

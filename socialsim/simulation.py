@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .agents import AgentPolicy, Assessment, MemoryManager, Recommender
 from .content import ContentPool
-from .core import ScaleLoader, SocialGraph, read_json, read_jsonl, require, write_json, write_jsonl
+from .core import ScaleLoader, SocialGraph, read_json, read_jsonl, require, visible_post_for_agent, write_json, write_jsonl
 from .interactions import InteractionEngine
 from .progress import gather_progress, progress
 
@@ -95,12 +95,12 @@ class SimulationEngine:
                 for event in state['pending'].get(uid, []):
                     msg = copy.deepcopy(event)
                     if msg.get('post_id') in pool.posts:
-                        msg['post'] = copy.deepcopy(pool.posts[msg['post_id']])
+                        msg['post'] = visible_post_for_agent(pool.posts[msg['post_id']], self.c)
                     queue.append(msg)
                 for rec in recommendations[uid]:
                     post = rec['post']
                     queue.append(dict(message_id=f'rec_{step}_{uid}_{post["post_id"]}', type='recommended_content',
-                         sender_id=post['author_id'], post_id=post['post_id'], text=post['text'], post=copy.deepcopy(post),
+                         sender_id=post['author_id'], post_id=post['post_id'], text=post['text'], post=visible_post_for_agent(post, self.c),
                          comments=[copy.deepcopy(c) for c in sorted(pool.comments.values(), key=lambda c: c['comment_id']) if c['post_id'] == post['post_id']],
                          rank=rec['rank'], strategy=rec['strategy'], source=rec['source'], allowed_actions=['like', 'comment', 'repost', 'follow', 'dm']))
                 for msg in queue:

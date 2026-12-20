@@ -8,7 +8,7 @@ from .agents import ACTIONS, Assessment, AgentPolicy as BaseAgentPolicy, MemoryM
 from .announcements import (broadcast_messages, publish_announcements, validate_announcement_config,
                             validate_announcement_state, validate_assessment_steps)
 from .content import ContentPool, ContentSource, initial_graph, seed_influencer_posts
-from .core import ScaleLoader, SocialGraph, agent_context, read_json, read_jsonl, require, write_json, write_jsonl
+from .core import ScaleLoader, SocialGraph, agent_context, read_json, read_jsonl, require, visible_post_for_agent, write_json, write_jsonl
 from .initialization import UserSynthesizer, import_users as generate_users, sample_users
 from .interactions import InteractionEngine
 from .progress import gather_progress, progress
@@ -28,7 +28,7 @@ def validate(c):
     require(type(c.get('n_influencers', 2)) is int and (c.get('n_influencers', 2) > 0 or ((c.get('initial_state') or imported_profiles) and c.get('n_influencers') == 0)), 'n_influencers 必须为正整数，或在复用用户模式下为0')
     require(type(c.get('n_friend_pairs', 0)) is int and c.get('n_friend_pairs', 0) >= 0, 'n_friend_pairs 必须为非负整数')
     require(c.get('network_initialization','original') in {'original','randomized'}, 'network_initialization 非法')
-    for key in ('enable_agent_interaction','enable_relation_updates'):
+    for key in ('enable_agent_interaction','enable_relation_updates','show_likes'):
         require(type(c.get(key,True)) is bool, key+' 必须为布尔值')
     require(c['recommendation'] in {'baseline', 'llm'}, '推荐策略非法')
     require(0 <= c['follow_probability'] <= 1 and c['age_min'] <= c['age_max'], '关注概率或年龄范围非法')
@@ -166,13 +166,13 @@ class SimulationEngine(BaseSimulationEngine):
                 for event in state['pending'].get(uid, []):
                     msg = copy.deepcopy(event)
                     if msg.get('post_id') in pool.posts:
-                        msg['post'] = copy.deepcopy(pool.posts[msg['post_id']])
+                        msg['post'] = visible_post_for_agent(pool.posts[msg['post_id']], self.c)
                     queue.append(msg)
-                queue.extend(broadcast_messages(due, pool, uid, step))
+                queue.extend(broadcast_messages(due, pool, uid, step, self.c))
                 for rec in recommendations[uid]:
                     post = rec['post']
                     queue.append(dict(message_id=f'rec_{step}_{uid}_{post["post_id"]}', type='recommended_content',
-                         sender_id=post['author_id'], post_id=post['post_id'], text=post['text'], post=copy.deepcopy(post),
+                         sender_id=post['author_id'], post_id=post['post_id'], text=post['text'], post=visible_post_for_agent(post, self.c),
                          comments=[copy.deepcopy(c) for c in sorted(pool.comments.values(), key=lambda c: c['comment_id']) if c['post_id'] == post['post_id']],
                          rank=rec['rank'], strategy=rec['strategy'], source=rec['source'], allowed_actions=['like', 'comment', 'repost', 'follow', 'dm']))
                 for msg in queue:

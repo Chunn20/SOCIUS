@@ -4,7 +4,7 @@ import hashlib
 import json
 
 from .content import CODES, coding
-from .core import require
+from .core import require, visible_post_for_agent
 
 
 POST_FIELDS = ('post_id', 'author_id', 'text', *CODES)
@@ -106,11 +106,11 @@ async def publish_announcements(schedule, state, pool, step):
     return due
 
 
-def broadcast_messages(due, pool, user_id, step):
+def broadcast_messages(due, pool, user_id, step, config=None):
     return [dict(message_id=f'announcement_{step}_{entry["announcement_id"]}_{user_id}',
                  type='recommended_content', sender_id=entry['post']['author_id'],
                  post_id=entry['post']['post_id'], text=entry['post']['text'],
-                 post=copy.deepcopy(pool.posts[entry['post']['post_id']]), comments=[], rank=0,
+                 post=visible_post_for_agent(pool.posts[entry['post']['post_id']], config), comments=[], rank=0,
                  strategy='broadcast', source='announcement', announcement_id=entry['announcement_id'],
                  require_read=entry['require_read'], allowed_actions=['like', 'comment', 'repost', 'follow', 'dm'])
             for entry in due]

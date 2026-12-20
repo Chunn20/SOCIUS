@@ -2,6 +2,8 @@ import {helpNote,helpButton} from './field-help.mjs'
 import {selectedScale,scalePicker,scalePreview} from './custom-scales.mjs'
 import {e,btn,ib,icon,dot,avatar} from './ui.mjs'
 import {header,palette,code} from './core.mjs'
+import {renderPlatformLab} from './platform-lab.mjs'
+import {renderAgentVisionInspector} from './agent-vision.mjs'
 import {
  PARADIGMS,DEFAULT_RUNTIME,FIELD_LABELS,
  normalizeProject,getMeasurementSteps,estimateProjectResources,
@@ -11,12 +13,12 @@ import {
 export {compilePythonConfig as buildProtocolJson, buildResearchProtocolMd as buildProtocolMd}
 
 export const STAGES=[
- ['研究目的与类型','pilot'],
- ['研究对象与分组','person'],
- ['社会环境与机制','network'],
- ['实验条件与材料','flag'],
+ ['研究定位与类型','pilot'],
+ ['参与人群与样本','person'],
+ ['数字平台环境','feed'],
+ ['流程与干预安排','flag'],
  ['观察指标与量表','chart'],
- ['方案审阅与运行','check']
+ ['方案核对与导出','check']
 ]
 
 // Bespoke dark 3D architectural miniature cover artworks for Empirical Case Templates
@@ -295,6 +297,19 @@ function armsBlueprintSvg(proj){
   </svg>`
  }
 
+ if(proj.paradigm==='platform_cue'){
+  return `<svg class="bpSvg" viewBox="0 0 336 140" aria-label="平台线索双组对照时间轴">
+   <text x="12" y="16" fill="#525462" font-size="10.5" font-weight="600">共享初始人群与帖子 · 仅操纵点赞可见性</text>
+   <text x="10" y="52" fill="${palette[0]}" font-size="10.5" font-weight="600">显示点赞</text>
+   <line x1="${xAt(0)}" y1="48" x2="${xAt(T)}" y2="48" stroke="${palette[0]}" stroke-width="2" stroke-dasharray="4 3"/>
+   <text x="10" y="88" fill="#3254D1" font-size="10.5" font-weight="600">隐藏点赞</text>
+   <line x1="${xAt(0)}" y1="84" x2="${xAt(T)}" y2="84" stroke="#3254D1" stroke-width="2.4"/>
+   <circle cx="${xAt(0)}" cy="84" r="4" fill="#3254D1"/>
+   <text x="${xAt(Math.round(T/2))}" y="76" text-anchor="middle" fill="#3254D1" font-size="9.5">全程隐藏模型点赞字段</text>
+   ${measurementTicksSvg(mSteps,xAt,116)}
+  </svg>`
+ }
+
  if(proj.paradigm==='single_factor'){
   const iv=proj.intervention_step||4
   return `<svg class="bpSvg" viewBox="0 0 336 140" aria-label="单因素对照时间轴">
@@ -380,28 +395,33 @@ function renderStageContent(s,proj){
  const st=s.section||0
  const scales=s.scalesCatalog||[]
 
- // STAGE 1: 研究目的与设计类型
+ // STAGE 1: 研究定位与实验类型（允许直接开始配置，不强制填写研究问题与假设）
  if(st===0){
-  return `<div class="stageIntro">从研究问题或现象出发选定实验设计类型。如果您已有现成方案可直接录入；若处于探索早期，研究问题与假设均可留空。</div>
-  <label>核心研究议题 / 讨论场域（必填 · 用于引擎话题语境与兴趣匹配） ${provBadge(proj,'topic')}
-   <input data-proj="topic" value="${e(proj.topic)}" maxlength="120" placeholder="例如：青年求职压力与同辈信息支持、公共卫生辟谣信息介入时机…">
-  </label>
+  return `<div class="stageIntro">选择最接近您研究设想的实验类型。研究议题、问题与假设均为选填，如果您已有明确配置方案，可以直接选定类型进入下一步。</div>
 
-  <div class="fieldLabelRow"><span>实验设计范式（决定实验组结构与后端运行器）</span>${provBadge(proj,'paradigm')}</div>
+  <div class="fieldLabelRow"><span>实验类型</span>${provBadge(proj,'paradigm')}</div>
   <div class="paradigmGrid">
    ${PARADIGMS.map(pm=>`<button type="button" class="paradigmCard ${proj.paradigm===pm.id?'on':''}" data-do="setParadigm:${pm.id}">
     <div class="spread"><b>${e(pm.name)}</b><span class="mono">${e(pm.armsLabel)}</span></div>
     <p>${e(pm.desc)}</p>
-    <small class="mono">引擎映射：${e(pm.engineEntry)}</small>
    </button>`).join('')}
   </div>
 
-  <label>研究问题 Research Question（选填 · 不强制由 AI 生成） ${provBadge(proj,'question')}
-   <textarea data-proj="question" rows="2" maxlength="360" placeholder="选填：记录您希望解答的核心研究问题…">${e(proj.question)}</textarea>
+  <label>研究主题或讨论场景（选填） ${provBadge(proj,'topic')}
+   <input data-proj="topic" value="${e(proj.topic)}" maxlength="120" placeholder="例如：点赞数量可见性对未经证实信息转发意愿的影响、青年求职焦虑与社区支持…">
   </label>
-  <label>工作假设 Working Hypothesis（选填 · 探索性研究可留空） ${provBadge(proj,'hypothesis')}
-   <textarea data-proj="hypothesis" rows="2" maxlength="360" placeholder="选填：记录您的理论预期或待检验假设…">${e(proj.hypothesis)}</textarea>
-  </label>`
+
+  <details class="advSettings" ${(proj.question||proj.hypothesis)?'open':''}>
+   <summary>补充研究问题与工作假设（选填）</summary>
+   <div style="margin-top:12px">
+    <label>研究问题 ${provBadge(proj,'question')}
+     <textarea data-proj="question" rows="2" maxlength="360" placeholder="选填：记录您希望解答的核心问题…">${e(proj.question)}</textarea>
+    </label>
+    <label>工作假设 ${provBadge(proj,'hypothesis')}
+     <textarea data-proj="hypothesis" rows="2" maxlength="360" placeholder="选填：记录您的理论预期…">${e(proj.hypothesis)}</textarea>
+    </label>
+   </div>
+  </details>`
  }
 
  // STAGE 2: 研究对象、样本来源与分组
@@ -461,103 +481,65 @@ function renderStageContent(s,proj){
   </div>`
  }
 
- // STAGE 3: 数字社会环境、平台机制与智能体行为规则
+ // STAGE 3: 数字平台环境编辑器、实时拟真信息流与 Agent 视野检查器
  if(st===2){
-  return `<div class="stageIntro">配置数字社区的关注关系密度、信息流推荐机制与智能体认知反思规则。所有选项均直接对应 Python 模拟引擎的真实运行机制。</div>
-
-  <h3>1. 社交网络结构</h3>
-  <div class="fields guidedRow">
-   <div class="guidedField"><div class="guidedTitle"><label for="followDensity">初始关注连接密度</label>${helpButton('density')}${provBadge(proj,'follow_probability')}</div>
-    <input id="followDensity" title="取值范围 0.05–0.80" type="number" data-proj="follow_probability" min="0.05" max="0.8" step="0.05" value="${e(proj.follow_probability)}">
-   </div>
-   <label>初始互关好友对数 ${provBadge(proj,'n_friend_pairs')}
-    <input type="number" data-proj="n_friend_pairs" min="0" max="30" value="${e(proj.n_friend_pairs)}">
-   </label>
-   <label>运行中动态关注/取关 ${provBadge(proj,'enable_relation_updates')}
-    <select data-proj="enable_relation_updates">
-     <option value="true" ${proj.enable_relation_updates?'selected':''}>允许成员自主关注或取关</option>
-     <option value="false" ${!proj.enable_relation_updates?'selected':''}>保持初始关注关系不变</option>
-    </select>
-   </label>
-  </div>
-  ${helpNote('density')}
-
-  <h3>2. 平台信息流与推荐排序机制</h3>
-  <div class="fields">
-   <label style="grid-column:span 2">推荐排序机制 ${provBadge(proj,'recommendation')}
-    <select data-proj="recommendation">
-     <option value="baseline" ${proj.recommendation==='baseline'?'selected':''}>多因素加权算法推荐（按热度、时效、兴趣匹配、社交关系综合打分）</option>
-     <option value="llm" ${proj.recommendation==='llm'?'selected':''}>大模型语义重排（在候选集中结合个体画像与记忆做上下文排序）</option>
-    </select>
-   </label>
-   <label>每步推送帖子数（条/人） ${provBadge(proj,'recommendation_count')}
-    <input type="number" data-proj="recommendation_count" min="1" max="8" value="${e(proj.recommendation_count)}">
-   </label>
-  </div>
-
-  <div class="weightPanel">
-   <div class="spread"><small><b>信息流打分四维权重调节</b>（实时反映在右侧蓝图比例条）</small><small class="muted">数值越大代表该因素在信息流曝光中占比越高</small></div>
-   <div class="weightSliders">
-    <label><span>互动热度权重 <b>${proj.popularity_weight}</b> ${provBadge(proj,'popularity_weight')}</span><input type="range" data-proj="popularity_weight" min="0" max="3" step="0.2" value="${e(proj.popularity_weight)}"></label>
-    <label><span>发布时效权重 <b>${proj.recency_weight}</b> ${provBadge(proj,'recency_weight')}</span><input type="range" data-proj="recency_weight" min="0" max="3" step="0.2" value="${e(proj.recency_weight)}"></label>
-    <label><span>画像兴趣匹配 <b>${proj.interest_weight}</b> ${provBadge(proj,'interest_weight')}</span><input type="range" data-proj="interest_weight" min="0" max="3" step="0.2" value="${e(proj.interest_weight)}"></label>
-    <label><span>社交关注优先 <b>${proj.social_weight}</b> ${provBadge(proj,'social_weight')}</span><input type="range" data-proj="social_weight" min="0" max="3" step="0.2" value="${e(proj.social_weight)}"></label>
-   </div>
-  </div>
-
-  <h3>3. 智能体行为与记忆反思规则</h3>
-  <div class="fields">
-   <label style="grid-column:span 2">社区互动权限
-    <select data-proj="enable_agent_interaction">
-     <option value="true" ${proj.enable_agent_interaction?'selected':''}>开放完整社交行为（点赞、评论、回复、转发、原创发帖、私信、关注）</option>
-     <option value="false" ${!proj.enable_agent_interaction?'selected':''}>仅浏览与记忆更新（关闭公开互动）</option>
-    </select>
-   </label>
-   <label>长期记忆反思周期（步） ${provBadge(proj,'memory_interval')}
-    <input type="number" data-proj="memory_interval" min="1" max="12" value="${e(proj.memory_interval)}">
-   </label>
-  </div>
-  <p class="muted" style="font-size:12.5px">认知真实性保障：引擎原生支持「有限注意与自主静默」——智能体在每步可自主跳过不感兴趣的推荐内容，未浏览的正文不会进入其后续互动或记忆。</p>
-
-  <details class="advSettings">
-   <summary>高级工程参数（候选池规模与记忆字数上限）</summary>
-   <div class="fields" style="margin-top:12px">
-    <label>推荐候选池上限（<code>candidate_count</code>）<input type="number" data-proj="candidate_count" min="10" max="100" value="${e(proj.candidate_count)}"></label>
-    <label>短期记忆字数上限（<code>short_memory_chars</code>）<input type="number" data-proj="short_memory_chars" min="300" max="3000" step="100" value="${e(proj.short_memory_chars)}"></label>
-    <label>长期记忆字数上限（<code>long_memory_chars</code>）<input type="number" data-proj="long_memory_chars" min="500" max="4000" step="100" value="${e(proj.long_memory_chars)}"></label>
-   </div>
-  </details>`
+  const html=renderPlatformLab(s,proj)
+  if(s.platformSubTab==='vision'){
+   return html.replace('__AGENT_VISION_SLOT__',renderAgentVisionInspector(s,proj,{mode:'preview'}))
+  }
+  return html
  }
 
- // STAGE 4: 实验因素、条件、刺激材料及干预时序 (Strictly adapted to Paradigm!)
+ // STAGE 4: 流程与干预安排（严格按实验类型适配，不强套三组通报）
  if(st===3){
-  return `<div class="stageIntro">根据您在第 ① 步选定的「<b>${e((PARADIGMS.find(x=>x.id===proj.paradigm)||PARADIGMS[1]).name)}</b>」，设置模拟时长、初始社区讨论帖以及各实验条件的具体刺激材料。</div>
+  const pMeta=PARADIGMS.find(x=>x.id===proj.paradigm)||PARADIGMS[0]
+  return `<div class="stageIntro">设置「<b>${e(pMeta.name)}</b>」的模拟互动轮次、干预节奏与阅读方式。社区初始帖子与界面线索均与第 3 步「数字平台环境」实时同步。</div>
 
   <div class="fields guidedRow">
-   <div class="guidedField"><div class="guidedTitle"><label for="totalSteps">模拟总时间步数</label>${helpButton('steps')}${provBadge(proj,'n_steps')}</div>
-    <input id="totalSteps" title="取值范围 4–24 步" type="number" data-proj="n_steps" min="4" max="24" value="${e(proj.n_steps)}">
+   <div class="guidedField"><div class="guidedTitle"><label for="totalSteps">模拟互动轮次</label>${helpButton('steps')}${provBadge(proj,'n_steps')}</div>
+    <input id="totalSteps" title="取值范围 4–24 轮" type="number" data-proj="n_steps" min="4" max="24" value="${e(proj.n_steps)}">
    </div>
-   ${proj.paradigm==='single_factor'?`
-   <label>干预投放时间步（T_k） ${provBadge(proj,'intervention_step')}
+   ${proj.paradigm==='platform_cue'?`
+   <label>本次操纵的平台变量
+    <input value="点赞数量可见性（显示 vs 隐藏 · 后端已打通）" disabled>
+   </label>
+   <label>保持一致的控制条件
+    <input value="人口、帖子、推荐排序与社交关系完全一致" disabled>
+   </label>`:proj.paradigm==='single_factor'?`
+   <label>干预投放轮次 ${provBadge(proj,'intervention_step')}
     <input type="number" data-proj="intervention_step" min="1" max="${proj.n_steps}" value="${e(proj.intervention_step)}">
    </label>
-   <label>刺激阅读方式 ${provBadge(proj,'require_read')}
-    <select data-proj="require_read">
-     <option value="false" ${!proj.require_read?'selected':''}>全员收到，自主决定是否阅读</option>
-     <option value="true" ${proj.require_read?'selected':''}>强制阅读（必读通知）</option>
+   <div class="guidedField"><div class="guidedTitle"><label for="reqReadSel">干预信息阅读方式</label>${helpButton('require_read')}${provBadge(proj,'require_read')}</div>
+    <select id="reqReadSel" data-proj="require_read">
+     <option value="false" ${!proj.require_read?'selected':''}>允许自主选择是否浏览</option>
+     <option value="true" ${proj.require_read?'selected':''}>要求全员阅读（不要求认同）</option>
     </select>
-   </label>`:proj.paradigm==='timing_3arm'?`
-   <label>早干预组投放步（T_early） ${provBadge(proj,'early_step')}
+   </div>`:proj.paradigm==='timing_3arm'?`
+   <label>早干预投放轮次 ${provBadge(proj,'early_step')}
     <input type="number" data-proj="early_step" min="1" max="${proj.n_steps-1}" value="${e(proj.early_step)}">
    </label>
-   <label>晚干预组投放步（T_late） ${provBadge(proj,'late_step')}
+   <label>晚干预投放轮次 ${provBadge(proj,'late_step')}
     <input type="number" data-proj="late_step" min="2" max="${proj.n_steps}" value="${e(proj.late_step)}">
    </label>`:proj.paradigm==='factorial_2x2'?`
-   <label>每组定向注入干预帖数<input type="number" data-proj="intervention_post_count" min="1" max="20" value="${e(proj.intervention_post_count)}"></label>
-   <label>条件分配结构<input value="2 × 2 正交四组（见下方矩阵）" disabled></label>`:`
-   <label style="grid-column:span 2">外部干预设置<input value="仅使用初始讨论帖，无外部干预" disabled></label>`}
+   <label>每组定向干预帖数<input type="number" data-proj="intervention_post_count" min="1" max="20" value="${e(proj.intervention_post_count)}"></label>
+   <label>实验分组结构<input value="2 × 2 交叉四组（见下方矩阵）" disabled></label>`:`
+   <label style="grid-column:span 2">外部干预设置<input value="不设额外干预，观察社区自然演化" disabled></label>`}
   </div>
-  ${helpNote('steps')}
+  ${helpNote('steps')}${proj.paradigm==='single_factor'?helpNote('require_read'):''}
+
+  ${proj.paradigm==='platform_cue'?`
+  <div class="cssNote">
+   <div class="spread wrap">
+    <div>
+     <b>对照组 vs 实验组：点赞数量可见性</b>
+     <p style="margin:4px 0 0">对照组向参与者显示点赞数量，实验组在界面与智能体决策输入中均隐藏点赞数量，其余帖子、人群与推荐算法保持完全一致。</p>
+    </div>
+    <div class="row" style="gap:6px">
+     ${btn('jumpCompare','查看双组对照预览','compare','btn')}
+     ${btn('jumpVision','检查智能体输入','eye','btn primary')}
+    </div>
+   </div>
+  </div>`:''}
 
   ${proj.paradigm==='timing_3arm'?`
   <label>阅读强制开关（<code>require_read</code>）
@@ -654,78 +636,89 @@ function renderStageContent(s,proj){
   <p class="muted" style="font-size:12.5px">行为观测指标（自动全量采集）：无需额外配表，引擎在每一步自动记录曝光量、实际浏览率、点赞、评论、回复、转发、私信及关注关系变更。</p>`
  }
 
- // STAGE 6: 实验审阅、资源估算与运行配置
+ // STAGE 6: 方案核对、关键假设与导出运行
  const audit=auditExperimentDesign(proj,s.samplePools)
  const est=estimateProjectResources(proj)
  const rt=s.runtimeConfig||DEFAULT_RUNTIME
  const pyJson=compilePythonConfig(proj,rt)
+ const pMeta=PARADIGMS.find(x=>x.id===proj.paradigm)||PARADIGMS[0]
+ const showLikesOn=proj.platformEnv?.cues?.show_likes!==false
 
- return `<div class="stageIntro">检查材料、样本和测量安排。未采纳的建议不会写入导出配置或结构预演。</div>
-  ${selectedScale(proj)?`<div class="reviewScale"><b>自定义主量表 · ${e(selectedScale(proj).title)}（${selectedScale(proj).items.length} 题）</b><br>计划施测于 ${getMeasurementSteps(proj).map(t=>'T'+t).join(' · ')}。导出包包含量表、研究方案和单次运行配置。控制室结构预演不生成量表得分。</div>`:''}
- ${Object.keys(proj.assistantProposal||{}).length?`<div class="pendingBanner spread">仍有待确认的参数建议。${btn('showAdvice','核对建议','ai','link')}</div>`:''}
+ return `<div class="stageIntro">在导出或进入预演前，核对本次实验的核心研究设计、模拟机制与高级技术生效值。未采纳的助手建议不会写入最终配置。</div>
+  ${selectedScale(proj)?`<div class="reviewScale"><b>自定义主量表 · ${e(selectedScale(proj).title)}（${selectedScale(proj).items.length} 题）</b><br>计划测量于 ${getMeasurementSteps(proj).map(t=>'T'+t).join(' · ')}。导出包将包含量表、研究方案与运行配置。</div>`:''}
+ ${Object.keys(proj.assistantProposal||{}).length?`<div class="pendingBanner spread">仍有待确认的助手建议。${btn('showAdvice','前往核对','ai','link')}</div>`:''}
  ${audit.pendingFields.length?`<div class="pendingBanner spread">
   <div>
-   <b>尚有 ${audit.pendingFields.length} 项「助手建议」待您确认为正式研究决策</b>
-   <p style="margin:2px 0 0;font-size:12.5px">涉及字段：${audit.pendingFields.map(k=>FIELD_LABELS[k]||k).join('、')}</p>
+   <b>尚有 ${audit.pendingFields.length} 项建议待您确认</b>
+   <p style="margin:2px 0 0;font-size:12.5px">涉及：${audit.pendingFields.map(k=>FIELD_LABELS[k]||k).join('、')}</p>
   </div>
-  <div class="row">${btn('undoAssistant','撤销上次助手修改','reset','btn')}${btn('confirmAllFields','全部确认为研究者方案','check','btn primary')}</div>
+  <div class="row">${btn('undoAssistant','撤销上次修改','reset','btn')}${btn('confirmAllFields','全部确认','check','btn primary')}</div>
  </div>`:''}
 
  ${audit.issues.length?`<div class="auditList">
   ${audit.issues.map(iss=>`<div class="auditItem ${iss.level} spread">
-   <span><b>${iss.level==='conflict'?'设计冲突':iss.level==='missing'?'待补充项':'一致性提示'}：</b>${e(iss.text)}</span>
-   ${btn('section:'+iss.stage,'前往第 '+(iss.stage+1)+' 步调整','arrow','link')}
+   <span><b>${iss.level==='conflict'?'设计冲突':iss.level==='missing'?'待补充':'提醒'}：</b>${e(iss.text)}</span>
+   ${btn('section:'+iss.stage,'调整','arrow','link')}
   </div>`).join('')}
- </div>`:`<div class="cssNote"><b>未发现参数冲突。</b> 请结合研究问题核对样本和量表是否适用。</div>`}
+ </div>`:`<div class="cssNote"><b>基础检查通过。</b> 请最后核对各实验组是否只改变了计划中的自变量，以及智能体输入是否符合预期。</div>`}
 
- <div class="spread" style="margin-top:20px">
-  <h3>1. 模型与运行环境绑定</h3>
-  ${btn('openRuntime','全局模型与环境设置','design','link')}
+ <h3>一、三层配置摘要（含生效值核对）</h3>
+ <div class="tableScroll">
+  <table>
+   <thead><tr><th style="width:18%">配置层级</th><th style="width:28%">设计要素</th><th>当前生效值</th></tr></thead>
+   <tbody>
+    <tr><td><b>核心研究设计</b></td><td>实验类型与分组</td><td>${e(pMeta.name)}（${e(pMeta.armsLabel)}）</td></tr>
+    <tr><td><b>核心研究设计</b></td><td>参与样本与轮次</td><td>${proj.n_users} 名数字人口 · 共 ${proj.n_steps} 轮互动（${est.measurementSteps.map(t=>'T'+t).join(' / ')} 施测）</td></tr>
+    <tr><td><b>核心研究设计</b></td><td>点赞数量可见性</td><td>${proj.paradigm==='platform_cue'?'对照比较：显示点赞数量 vs 隐藏点赞数量（后端已打通）':(showLikesOn?'显示点赞数量':'隐藏点赞数量（后端已打通）')}</td></tr>
+    <tr><td><b>模拟机制</b></td><td>推荐、关系与记忆</td><td>${proj.recommendation==='llm'?'大模型语义重排':'多因素加权推荐'}（每轮 ${proj.recommendation_count} 条）· 关注密度 ${proj.follow_probability} · 每 ${proj.memory_interval} 轮整理长期记忆</td></tr>
+    <tr><td><b>高级技术生效值</b></td><td>复现、模型与预算</td><td>随机种子 ${e((proj.harness?.seeds||[proj.seed]).join(', '))} · 温度 ${rt.temperature} · 上限 ${rt.maxTokens} tokens · 预计总调用 ≈ ${est.totalCalls.toLocaleString()} 次</td></tr>
+   </tbody>
+  </table>
  </div>
- <div class="fields">
-  <label>本项目模型策略
-   <select data-proj="model_override_mode">
-    <option value="inherit" ${proj.model_override_mode==='inherit'?'selected':''}>继承平台全局模型环境（${e(rt.unifiedMode?rt.unifiedModel:rt.simulationModel)}）</option>
-    <option value="custom" ${proj.model_override_mode==='custom'?'selected':''}>为本实验单独指定各模块模型</option>
-   </select>
-  </label>
-  <label>推理服务地址（base_url）<input value="${e(rt.baseUrl)}" disabled></label>
-  <label>后端密钥状态<input value="${s.runtimeStatus?.has_backend_api_key?'已配置 ('+s.runtimeStatus.api_key_source+')':'未配置 · 本地只读安全模式'}" disabled></label>
- </div>
- ${proj.model_override_mode==='custom'?`<div class="fields">
-  <label>初始化合成（<code>synthesis_model</code>）<input data-proj="synthesis_model" value="${e(proj.synthesis_model)}"></label>
-  <label>行为决策与记忆（<code>simulation_model</code>）<input data-proj="simulation_model" value="${e(proj.simulation_model)}"></label>
-  <label>独立量表施测（<code>assessment_model</code>）<input data-proj="assessment_model" value="${e(proj.assessment_model)}"></label>
- </div>`:''}
 
- <h3>2. 计算资源与模型调用估算（离线预估 · 零 API 消耗）</h3>
- <table><thead><tr><th>模拟环节</th><th>对应引擎组件</th><th>预估调用次数</th></tr></thead><tbody>
-  <tr><td>Agent 浏览与行为决策</td><td><code>AgentPolicy.decide</code>（${est.arms} 组${proj.paradigm==='timing_3arm'?' · 含共享前缀复用':''}）</td><td><b>${est.decisions.toLocaleString()}</b></td></tr>
-  ${est.llmRecs?`<tr><td>大模型推荐语义重排</td><td><code>Recommender.recommend (llm)</code></td><td><b>${est.llmRecs.toLocaleString()}</b></td></tr>`:''}
-  <tr><td>短期记忆更新与周期反思</td><td><code>MemoryManager.update</code>（每 ${proj.memory_interval} 步长期反思）</td><td><b>${est.memories.toLocaleString()}</b></td></tr>
-  <tr><td>独立心理与行为量表施测</td><td><code>Assessment.evaluate</code>（${est.targetN} 人 × ${est.measurementSteps.length} 观测点）</td><td><b>${est.assessments.toLocaleString()}</b></td></tr>
-  <tr><td><b>总计预估调用</b></td><td>并发上限 <code>concurrency=${rt.concurrency}</code></td><td><b>约 ${est.totalCalls.toLocaleString()} 次</b></td></tr>
- </tbody></table>
+ <div class="row wrap gap" style="margin-top:12px">
+  ${btn('jumpCompare','查看实验条件对照','compare','btn')}
+  ${btn('jumpVision','核对智能体实际输入','eye','btn')}
+  ${btn('openRuntime','模型与本地环境设置','design','quiet')}
+ </div>
 
  <details class="advSettings" style="margin-top:16px">
-  <summary>实验复现参数与方案配置（JSON）</summary>
+  <summary>高级技术配置与复现参数（随机种子、模型绑定、调用估算与完整 JSON）</summary>
   <div class="fields" style="margin:12px 0">
-   <label>主随机种子（<code>seed</code>）<input type="number" data-proj="seed" min="0" max="999999" value="${e(proj.seed)}"></label>
-   <label>网络生成种子（<code>network_seed</code>）<input type="number" data-proj="network_seed" min="0" max="999999" value="${e(proj.network_seed)}"></label>
-   <label>保存完整提示词审计日志<select data-proj="save_prompts"><option value="true" ${proj.save_prompts?'selected':''}>开启（save_prompts=true）</option><option value="false" ${!proj.save_prompts?'selected':''}>关闭</option></select></label>
+   <div class="guidedField"><div class="guidedTitle"><label for="seedMain">随机种子</label>${helpButton('seed')}</div>
+    <input id="seedMain" type="number" data-proj="seed" min="0" max="999999" value="${e(proj.seed)}">
+   </div>
+   <label>多种子重复清单（逗号分隔）<input type="text" id="harnessSeeds" value="${e((proj.harness?.seeds||[proj.seed||42]).join(', '))}" placeholder="例如 42, 43, 44"></label>
+   <label>保存提示词审计日志<select data-proj="save_prompts"><option value="true" ${proj.save_prompts?'selected':''}>开启</option><option value="false" ${!proj.save_prompts?'selected':''}>关闭</option></select></label>
   </div>
-  <pre style="max-height:240px;overflow:auto">${e(pyJson)}</pre>
+  ${helpNote('seed')}
+  <div class="fields" style="margin:0 0 12px">
+   <label>本项目模型策略
+    <select data-proj="model_override_mode">
+     <option value="inherit" ${proj.model_override_mode==='inherit'?'selected':''}>沿用全局模型（${e(rt.unifiedMode?rt.unifiedModel:rt.simulationModel)}）</option>
+     <option value="custom" ${proj.model_override_mode==='custom'?'selected':''}>为本项目单独指定模型</option>
+    </select>
+   </label>
+   <label>预算上限（最大调用次数）<input type="number" id="harnessMaxCalls" min="100" max="50000" step="100" value="${e(proj.harness?.max_llm_calls||2000)}"></label>
+   <label>本地密钥状态<input value="${s.runtimeStatus?.has_backend_api_key?'后端已配置':'未配置（本地安全模式）'}" disabled></label>
+  </div>
+  ${proj.model_override_mode==='custom'?`<div class="fields" style="margin:0 0 12px">
+   <label>初始化模型<input data-proj="synthesis_model" value="${e(proj.synthesis_model)}"></label>
+   <label>模拟决策模型<input data-proj="simulation_model" value="${e(proj.simulation_model)}"></label>
+   <label>独立测评模型<input data-proj="assessment_model" value="${e(proj.assessment_model)}"></label>
+  </div>`:''}
+  <pre style="max-height:220px;overflow:auto">${e(pyJson)}</pre>
  </details>
 
  <div class="exportActionBox spread">
   <div>
-   <b>保存、结构预演与正式引擎导出</b>
-   <small>本地预览端口不直接发起付费大模型批量调用；您可先在控制室进行零成本「结构预演」核对网络拓扑与时间轴，或导出标准 JSON 在授权环境执行正式模拟。</small>
+   <b>保存、结构预演与导出运行配置</b>
+   <small>本地演示不发起付费大模型调用；可先进入控制室核对分组与时间轴，或导出标准配置文件在授权环境运行。</small>
   </div>
   <div class="row wrap">
    ${btn('exportActiveMd','导出研究方案 (MD)','report','btn')}
-   ${btn('exportActiveJson',selectedScale(proj)?'导出配置和量表 (ZIP)':'导出引擎配置 (JSON)','download','btn')}
-   ${btn('previewActiveProject','保存并进入控制室结构预演','play','btn primary')}
+   ${btn('exportActiveJson',selectedScale(proj)?'导出配置和量表 (ZIP)':'导出运行配置 (JSON)','download','btn')}
+   ${btn('previewActiveProject','保存并进入控制室预演','play','btn primary')}
   </div>
  </div>`
 }
@@ -740,7 +733,7 @@ function blueprintPane(s,proj,audit){
 
  return `<aside class="blueprintPane scroll" id="draftInfo">
   <div class="spread">
-   <span class="eyebrow">LIVE EXPERIMENT BLUEPRINT</span>
+   <small class="muted" style="font-weight:600">实验蓝图</small>
    <span class="projStatus ${audit.ready?'ready':'draft'}">${dot('inherit')}${audit.ready?'方案就绪':'待完善 ('+(audit.conflicts.length+audit.missing.length)+')'}</span>
   </div>
   <h3 style="margin:6px 0 2px">${e(proj.title)}</h3>
@@ -802,7 +795,7 @@ function designer(s){
   </div>
  </div>
 
- <div class="collabStudio grow">
+ <div class="collabStudio grow ${st===2?'platformWide':''}">
    <nav class="stageSteps" aria-label="实验设计六步流程">
     <small>设计步骤</small>
     ${STAGES.map(([lbl],idx)=>`<button type="button" class="stagePill ${st===idx?'on':''}" data-do="section:${idx}" ${st===idx?'aria-current="step"':''}>
@@ -811,7 +804,7 @@ function designer(s){
     <div class="designTools">${btn('coach','协同助手','ai','quiet')}${btn('blueprint','实验蓝图','layers','quiet')}</div>
    </nav>
   <main class="scroll canvasMain" id="settings">
-   <div class="stageBody">
+   <div class="stageBody ${st===2?'wideStage':''}">
     <div class="spread stageTitleRow">
      <h1>${STAGES[st][0]}</h1>
      <small class="muted">第 ${st+1} / ${STAGES.length} 步</small>

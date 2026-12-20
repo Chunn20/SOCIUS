@@ -448,9 +448,36 @@ class ResearchHandler(PreviewHandler):
     def _readonly(self):
         self._json(405, {'error': {'code': 'read_only_demo', 'message': '本 Demo 只提供本地研究和只读回放。'}})
 
+    def _post_dispatch(self):
+        parts = self._path()
+        if parts == ['api', 'v1', 'preview', 'agent-input']:
+            root = getattr(self.server, 'project_root', DEMO.parent)
+            try:
+                length = int(self.headers.get('Content-Length') or '0')
+            except ValueError:
+                return self._json(400, {'error': {'code': 'bad_request', 'message': '无效的请求长度。'}})
+            if length <= 0 or length > 524288:
+                return self._json(400, {'error': {'code': 'bad_request', 'message': '预览请求体需在 1B–512KB 之间。'}})
+            try:
+                body = json.loads(self.rfile.read(length).decode('utf-8'))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                return self._json(400, {'error': {'code': 'bad_json', 'message': '请求体不是合法 JSON。'}})
+            if not isinstance(body, dict):
+                return self._json(400, {'error': {'code': 'bad_json', 'message': '请求体须为 JSON 对象。'}})
+            if str(root) not in sys.path:
+                sys.path.insert(0, str(root))
+            try:
+                from socialsim.contracts import compile_agent_input_preview
+                result = compile_agent_input_preview(body)
+                return self._json(200, result)
+            except Exception as exc:
+                return self._json(500, {'error': {'code': 'preview_failed', 'message': f'输入预览编译失败: {type(exc).__name__}'}})
+        return self._readonly()
+
     do_GET = _dispatch
     do_HEAD = _dispatch
-    do_POST = do_PUT = do_DELETE = do_PATCH = _readonly
+    do_POST = _post_dispatch
+    do_PUT = do_DELETE = do_PATCH = _readonly
 
 
 def matching_preview(port):

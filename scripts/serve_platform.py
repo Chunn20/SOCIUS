@@ -11,12 +11,12 @@ from socialsim.platform import RunService
 
 
 def main():
-    parser = argparse.ArgumentParser(description='SOCIUS 本地前后端服务（仅监听 127.0.0.1；推荐使用 research-demo2-round3/serve.py）')
+    parser = argparse.ArgumentParser(description='SOCIUS 本地前后端服务（仅监听 127.0.0.1；推荐使用 socius-observatory/serve.py）')
     parser.add_argument('--port', type=int, default=4340)
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error('端口须为1至65535')
-    web = ROOT / 'research-demo2-round3/web'
+    web = ROOT / 'socius-observatory/web'
     spec = importlib.util.spec_from_file_location('socius_preview', web / 'server.py')
     preview = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(preview)

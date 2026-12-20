@@ -1,8 +1,18 @@
+import copy
 import hashlib
 import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
+
+
+def visible_post_for_agent(post, config=None):
+    """Return a detached post copy applying platform visibility cues without mutating internal state."""
+    snap = copy.deepcopy(post)
+    if isinstance(config, dict) and config.get('show_likes', True) is False:
+        snap.pop('likes', None)
+        snap.pop('liked_by', None)
+    return snap
 
 
 def read_json(path):

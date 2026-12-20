@@ -29,6 +29,7 @@
   "recency_weight": 1.0,
   "interest_weight": 1.0,
   "social_weight": 1.0,
+  "show_likes": true,
   "content_fields": {},
   "plot_users": [
     "user_0001"

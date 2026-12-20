@@ -7,13 +7,14 @@ import {values,at,history,done} from './frames.mjs'
 import {question,link} from './case.mjs'
 import {csv} from '../socialsim/ui.mjs'
 import {zip,saveBlob,svgToPng} from './zip.mjs'
+import {renderValidityPanel} from './validity.mjs'
 
 const chartFont="font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif;font-size:14px"
 const shorten=(label,n)=>Array.from(label).length>n?Array.from(label).slice(0,n-1).join('')+'…':label
 // Raw item names remain keys for archived records. Only display labels are localized.
 const scaleLabel=item=>item.replaceAll('则null','则记为缺失')
 const scaleTitle=item=>scaleLabel(item).split('（')[0]
-const modes=[['overview','实验概览'],['time','时间演化'],['compare','条件比较'],['individual','个体轨迹']]
+const modes=[['overview','实验概览'],['time','时间演化'],['compare','条件比较'],['individual','个体轨迹'],['validity','效度检验（可选）']]
 const delta=v=>v>0?'+'+v:String(v)
 const label=s=>metrics[s.metric][0]
 const unit=s=>s.metric==='edges'?'当步关注边数':'累计次数'
@@ -352,6 +353,7 @@ export function analysis(s){
  <div class="row">${btn('go:studio','回到控制室','studio')}${btn('download:html','导出研究报告 (HTML)','report','btn')}${btn('download:zip','下载实验包','download','btn primary')}</div></div>
  <div class="spread modebar">${tabs('mode',modes,s.mode)}
  <div class="row"><small>观察截止</small><input id="cutoff" type="range" value="${s.t}" min="0" max="${max(s)}" aria-label="观察截止"><b>T${s.t}</b>${btn('time:'+max(s),'最新快照','next','link')}</div></div>
+ ${s.mode==='validity'?renderValidityPanel(s):`
  ${s.mode==='overview'?reading(s):''}
  <div class="plotSpace">
  <div class="fig"><div class="spread wrap">
@@ -363,7 +365,7 @@ export function analysis(s){
  ${compare(s)}</div>
  ${s.mode==='overview'?overview(s):''}
  ${s.mode==='overview'&&finding(s)?`<div class="finding spread"><p>${finding(s)}</p>${btn('checkClaim','查看停保提及','up','link')}</div>`:''}
- ${s.mode==='individual'?individual(s):s.mode==='compare'?distribution(s)+trendDashboard(s)+historicalComparison(s)+matrix(s):s.mode==='time'?timeTable(s):trendDashboard(s)+historicalComparison(s)+matrix(s)}
+ ${s.mode==='individual'?individual(s):s.mode==='compare'?distribution(s)+trendDashboard(s)+historicalComparison(s)+matrix(s):s.mode==='time'?timeTable(s):trendDashboard(s)+historicalComparison(s)+matrix(s)}`}
  </main></div>`
 }
 function timeTable(s){

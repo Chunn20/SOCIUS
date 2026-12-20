@@ -108,7 +108,7 @@ export function inspect(s,f){
  }else cards.push('<h4>独立测评 · 1–5 分</h4><small>缺失记为横线，不作插补</small>'+list(rows('assessments').reverse()))
  return `<aside class="inspector scroll" id="inspector"><div class="spread"><b>个体检查器</b>${ib('right','收起检查器','x')}</div>
  <div class="identity row gap">${avatar(u.idx,54)}<div><h2>${e(u.name)}</h2><small>${u.is_target?'目标青年':e(u.role)}　·　${e(id)}</small></div></div>
- ${btn('scope:mine','跟随信息流','eye','quiet trackBtn')}<div class="spread rels">${[0,1].map(i=>btn('neighbors:'+i,(i?'粉丝 ':'关注 ')+rel.filter(x=>x[i]===id).length,null,'quiet')).join('')}${s.runs.length>1?btn('crossAgent','跨组查看','compare','link'):''}</div>
+ <div class="row" style="gap:6px;margin-top:8px">${btn('scope:mine','跟随信息流','eye','quiet trackBtn')}${btn('openHistoricalVision','Agent 视野检查器','layers','btn')}</div><div class="spread rels">${[0,1].map(i=>btn('neighbors:'+i,(i?'粉丝 ':'关注 ')+rel.filter(x=>x[i]===id).length,null,'quiet')).join('')}${s.runs.length>1?btn('crossAgent','跨组查看','compare','link'):''}</div>
  ${tabs('tab',[['profile','概览'],['trail','轨迹'],['activity','活动'],['memory','记忆'],['scores','测评']],s.tab)}${cards.join('')}</aside>`
 }
 function compare(s){

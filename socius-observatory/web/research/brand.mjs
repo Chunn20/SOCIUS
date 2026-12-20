@@ -7,7 +7,7 @@ export function brand(){
  <div class="brandScrim" aria-hidden="true"></div>
 
  <header class="brandHeader"><div class="brandInner spread">${logo}
-  <nav class="brandNav row"><a href="#home">工作台</a><a href="#samples">样本库</a><a href="#design">实验设计</a><button type="button" class="navCta" data-do="go:home">进入研究工作台</button></nav>
+  <nav class="brandNav row"><a href="#home">工作台</a><a href="#samples">样本库</a><a href="#design">实验设计</a><a href="#research">研究与验证</a><button type="button" class="navCta" data-do="go:home">进入研究工作台</button></nav>
  </div></header>
 
  <div class="brandChapters">

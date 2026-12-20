@@ -44,6 +44,7 @@ def parser():
         p.add_argument('--' + name)
     p.add_argument('--enable-agent-interaction', action=argparse.BooleanOptionalAction, default=None)
     p.add_argument('--enable-relation-updates', action=argparse.BooleanOptionalAction, default=None)
+    p.add_argument('--show-likes', action=argparse.BooleanOptionalAction, default=None)
     p.add_argument('--network-initialization', choices=['original','randomized'])
     p.add_argument('--recommendation', choices=['baseline', 'llm'])
     p.add_argument('--save-prompts', action=argparse.BooleanOptionalAction, default=None)
@@ -62,7 +63,7 @@ def validate(c):
     require(type(c.get('n_influencers', 2)) is int and (c.get('n_influencers', 2) > 0 or (c.get('initial_state') and c.get('n_influencers') == 0)), 'n_influencers 必须为正整数')
     require(type(c.get('n_friend_pairs', 0)) is int and c.get('n_friend_pairs', 0) >= 0, 'n_friend_pairs 必须为非负整数')
     require(c.get('network_initialization','original') in {'original','randomized'}, 'network_initialization 非法')
-    for key in ('enable_agent_interaction','enable_relation_updates'):
+    for key in ('enable_agent_interaction','enable_relation_updates','show_likes'):
         require(type(c.get(key,True)) is bool, key+' 必须为布尔值')
     require(c['recommendation'] in {'baseline', 'llm'}, '推荐策略非法')
     require(0 <= c['follow_probability'] <= 1 and c['age_min'] <= c['age_max'], '关注概率或年龄范围非法')
@@ -90,10 +91,10 @@ async def execute(args):
         config = defaults
         if args.config:
             overrides = read_json(args.config)
-            require(set(overrides) <= set(defaults) | {'scale_path', 'content_path', 'run_id'}, '配置含未知字段')
+            require(set(overrides) <= set(defaults) | {'scale_path', 'content_path', 'run_id', 'show_likes'}, '配置含未知字段')
             config.update(overrides)
         for key, value in vars(args).items():
-            if value is not None and key in set(defaults) | {'scale_path', 'content_path', 'run_id'}:
+            if value is not None and key in set(defaults) | {'scale_path', 'content_path', 'run_id', 'show_likes'}:
                 config[key] = value
         run_id = config.get('run_id')
         if run_id is None:
