@@ -5,6 +5,22 @@
   "buildCommand": "",
   "outputDirectory": "socius-observatory/web",
   "rewrites": [
-    { "source": "/", "destination": "/research.html" }
+    { "source": "/", "destination": "/research.html" },
+    { "source": "/api/v1/catalog", "destination": "/static-api/catalog.json" },
+    { "source": "/api/v1/scales", "destination": "/static-api/scales.json" },
+    { "source": "/api/v1/samples", "destination": "/static-api/samples.json" },
+    { "source": "/api/v1/runtime/status", "destination": "/static-api/runtime/status.json" },
+    { "source": "/api/v1/historical/cases", "destination": "/static-api/historical/cases.json" },
+    { "source": "/api/v1/historical/jiangxi/summary", "destination": "/static-api/historical/jiangxi/summary.json" },
+    { "source": "/api/v1/historical/jiangxi/comparison", "destination": "/static-api/historical/jiangxi/comparison.json" },
+    { "source": "/api/v1/historical/jiangxi/run/none", "destination": "/static-api/historical/jiangxi/run/none.json" },
+    { "source": "/api/v1/historical/jiangxi/run/early", "destination": "/static-api/historical/jiangxi/run/early.json" },
+    { "source": "/api/v1/historical/jiangxi/run/late", "destination": "/static-api/historical/jiangxi/run/late.json" },
+    { "source": "/api/v1/historical/employment/summary", "destination": "/static-api/historical/employment/summary.json" },
+    { "source": "/api/v1/historical/employment/comparison", "destination": "/static-api/historical/employment/comparison.json" },
+    { "source": "/api/v1/historical/employment/run/A_J01_INFO", "destination": "/static-api/historical/employment/run/A_J01_INFO.json" },
+    { "source": "/api/v1/historical/employment/run/B_J01_EMO", "destination": "/static-api/historical/employment/run/B_J01_EMO.json" },
+    { "source": "/api/v1/historical/employment/run/C_J02_INFO", "destination": "/static-api/historical/employment/run/C_J02_INFO.json" },
+    { "source": "/api/v1/historical/employment/run/D_J02_EMO", "destination": "/static-api/historical/employment/run/D_J02_EMO.json" }
   ]
 }
