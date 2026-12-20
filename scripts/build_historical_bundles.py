@@ -28,9 +28,23 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "research-demo2-round3" / "derived"
 
-URL_RE = re.compile(r"https?://\S+")
-ABS_PATH_RE = re.compile(r"/Users/[^\s\"',}]+")
+URL_RE = re.compile(r"(?:https?://\S+|www\.[^\s\"',}]+)")
+ABS_PATH_RE = re.compile(r"(?:/Users/|/home/|/opt/|C:\\Users\\)[^\s\"',}]+")
 WEIBO_ID_RE = re.compile(r"weibo_user_\d+")
+WB_POST_RE = re.compile(r"wb_\d{6,20}")
+WC_COMMENT_RE = re.compile(r"wc_\d{6,20}")
+RAW_UID_RE = re.compile(r"(?<![.\da-fA-F])\d{9,15}(?![.\da-fA-F])")
+WEIBO_VIDEO_RE = re.compile(r"[^\s，。；！？\"'\\、（）()\[\]【】]{1,30}的微博视频")
+EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+ANON_SALT = "socius-v0.1-anon-map"
+
+
+def stable_anon_order(values: set[str], namespace: str) -> list[str]:
+    """Deterministic, non-directly-reversible ordering via salted SHA-256."""
+    return sorted(
+        values,
+        key=lambda v: hashlib.sha256(f"{ANON_SALT}:{namespace}:{v}".encode("utf-8")).hexdigest(),
+    )
 
 
 def read_json(path: Path) -> Any:
@@ -56,16 +70,27 @@ def read_csv(path: Path) -> list[dict[str, Any]]:
         return [dict(row) for row in csv.DictReader(f)]
 
 
-def scrub_text(text: Any, id_map: dict[str, str] | None = None) -> str:
+def scrub_text(
+    text: Any,
+    id_map: dict[str, str] | None = None,
+    handle_tokens: list[str] | None = None,
+) -> str:
     if text is None:
         return ""
     s = str(text)
     s = URL_RE.sub("[链接已脱敏]", s)
     s = ABS_PATH_RE.sub("[路径已脱敏]", s)
+    s = EMAIL_RE.sub("[邮箱已脱敏]", s)
+    s = WEIBO_VIDEO_RE.sub("[视频来源已脱敏]", s)
+    if handle_tokens:
+        for token in handle_tokens:
+            if token and token in s:
+                s = s.replace(token, "[外部账号]")
     if id_map:
-        def repl(m: re.Match[str]) -> str:
-            return id_map.get(m.group(0), "agent_ext")
-        s = WEIBO_ID_RE.sub(repl, s)
+        s = WEIBO_ID_RE.sub(lambda m: id_map.get(m.group(0), "agent_ext"), s)
+        s = WB_POST_RE.sub(lambda m: id_map.get(m.group(0), "jx_post_ext"), s)
+        s = WC_COMMENT_RE.sub(lambda m: id_map.get(m.group(0), "jx_cmt_ext"), s)
+        s = RAW_UID_RE.sub(lambda m: id_map.get(m.group(0), m.group(0)), s)
     return s
 
 
@@ -74,12 +99,24 @@ def map_id(raw: Any, id_map: dict[str, str]) -> Any:
         return raw
     if raw in id_map:
         return id_map[raw]
-    if WEIBO_ID_RE.search(raw):
-        return WEIBO_ID_RE.sub(lambda m: id_map.get(m.group(0), "agent_ext"), raw)
-    return raw
+    out = raw
+    if WEIBO_ID_RE.search(out):
+        out = WEIBO_ID_RE.sub(lambda m: id_map.get(m.group(0), "agent_ext"), out)
+    if WB_POST_RE.search(out):
+        out = WB_POST_RE.sub(lambda m: id_map.get(m.group(0), "jx_post_ext"), out)
+    if WC_COMMENT_RE.search(out):
+        out = WC_COMMENT_RE.sub(lambda m: id_map.get(m.group(0), "jx_cmt_ext"), out)
+    if RAW_UID_RE.search(out):
+        out = RAW_UID_RE.sub(lambda m: id_map.get(m.group(0), m.group(0)), out)
+    return out
 
 
-def clean_user_jiangxi(u: dict[str, Any], id_map: dict[str, str], idx_map: dict[str, int]) -> dict[str, Any]:
+def clean_user_jiangxi(
+    u: dict[str, Any],
+    id_map: dict[str, str],
+    idx_map: dict[str, int],
+    handle_tokens: list[str] | None = None,
+) -> dict[str, Any]:
     raw_id = u["user_id"]
     anon_id = id_map[raw_id]
     idx = idx_map[raw_id]
@@ -96,20 +133,24 @@ def clean_user_jiangxi(u: dict[str, Any], id_map: dict[str, str], idx_map: dict[
         "role": role,
         "leader": role == "意见领袖",
         "demographic": safe_demo,
-        "profile": scrub_text(u.get("profile") or "", id_map),
-        "short_term_memory": scrub_text(u.get("short_term_memory") or "", id_map),
-        "long_term_memory": scrub_text(u.get("long_term_memory") or "", id_map),
+        "profile": scrub_text(u.get("profile") or "", id_map, handle_tokens),
+        "short_term_memory": scrub_text(u.get("short_term_memory") or "", id_map, handle_tokens),
+        "long_term_memory": scrub_text(u.get("long_term_memory") or "", id_map, handle_tokens),
         "initial_item_scores": u.get("initial_item_scores") or {},
     }
 
 
-def clean_post(p: dict[str, Any], id_map: dict[str, str]) -> dict[str, Any]:
+def clean_post(
+    p: dict[str, Any],
+    id_map: dict[str, str],
+    handle_tokens: list[str] | None = None,
+) -> dict[str, Any]:
     raw_author = p.get("author_id", "")
     author = map_id(raw_author, id_map)
     out = {
-        "post_id": p.get("post_id", ""),
+        "post_id": map_id(p.get("post_id", ""), id_map),
         "author_id": author,
-        "text": scrub_text(p.get("text", ""), id_map),
+        "text": scrub_text(p.get("text", ""), id_map, handle_tokens),
         "created_step": p.get("created_step", 0),
         "likes": p.get("likes", 0),
         "comment_count": p.get("comment_count", 0),
@@ -117,48 +158,62 @@ def clean_post(p: dict[str, Any], id_map: dict[str, str]) -> dict[str, Any]:
         "liked_by": [map_id(x, id_map) for x in (p.get("liked_by") or [])],
         "reposted_by": [map_id(x, id_map) for x in (p.get("reposted_by") or [])],
     }
-    if raw_author == "external_jiangxi_official_source" or p.get("announcement_id"):
-        out["raw_author_id"] = raw_author
     for k in ("announcement_id", "source", "topic", "emotion", "support_type", "author_type", "comparison_type", "intervention_group"):
         if k in p and p[k] is not None:
             out[k] = p[k]
     return out
 
 
-def clean_comment(c: dict[str, Any], id_map: dict[str, str]) -> dict[str, Any]:
+def clean_comment(
+    c: dict[str, Any],
+    id_map: dict[str, str],
+    handle_tokens: list[str] | None = None,
+) -> dict[str, Any]:
     return {
-        "comment_id": c.get("comment_id", ""),
-        "post_id": c.get("post_id", ""),
-        "parent_id": c.get("parent_id"),
+        "comment_id": map_id(c.get("comment_id", ""), id_map),
+        "post_id": map_id(c.get("post_id", ""), id_map),
+        "parent_id": map_id(c.get("parent_id"), id_map),
         "author_id": map_id(c.get("author_id", ""), id_map),
-        "text": scrub_text(c.get("text", ""), id_map),
+        "text": scrub_text(c.get("text", ""), id_map, handle_tokens),
         "created_step": c.get("created_step", 0),
     }
 
 
-def clean_row(row: dict[str, Any], id_map: dict[str, str], table: str, step: int, idx: int) -> dict[str, Any]:
+def clean_row(
+    row: dict[str, Any],
+    id_map: dict[str, str],
+    table: str,
+    step: int,
+    idx: int,
+    handle_tokens: list[str] | None = None,
+) -> dict[str, Any]:
     r = {}
+    id_fields = (
+        "user_id", "target_id", "author_id", "sender_id", "receiver_id",
+        "from_user", "to_user", "post_id", "comment_id", "parent_id",
+        "created_id", "message_id", "source_message_id", "event_id",
+    )
     for k, v in row.items():
-        if k in ("user_id", "target_id", "author_id", "sender_id", "receiver_id", "from_user", "to_user"):
+        if k in id_fields:
             r[k] = map_id(v, id_map)
         elif k in ("text", "memory", "reason", "reflection"):
-            r[k] = scrub_text(v, id_map)
+            r[k] = scrub_text(v, id_map, handle_tokens)
         elif k == "message" and isinstance(v, dict):
             msg = {}
             for mk, mv in v.items():
                 if mk in ("post", "comments"):
                     continue  # trim redundant embedded full post/comments to keep bundle fast & clean
-                elif mk in ("sender_id", "author_id", "user_id", "receiver_id"):
+                elif mk in id_fields:
                     msg[mk] = map_id(mv, id_map)
                 elif mk in ("text",):
-                    msg[mk] = scrub_text(mv, id_map)
+                    msg[mk] = scrub_text(mv, id_map, handle_tokens)
                 else:
                     msg[mk] = map_id(mv, id_map) if isinstance(mv, str) else mv
             r[k] = msg
         elif k in ("input", "observed", "actions") and table == "memories":
             continue  # trim verbose nested memory prompt context to keep JSON compact
         elif isinstance(v, str):
-            r[k] = scrub_text(v, id_map)
+            r[k] = scrub_text(v, id_map, handle_tokens)
         else:
             r[k] = v
     r["step"] = r.get("step", step)
@@ -169,16 +224,20 @@ def clean_row(row: dict[str, Any], id_map: dict[str, str], table: str, step: int
     return r
 
 
-def clean_csv_rows(rows: list[dict[str, Any]], id_map: dict[str, str]) -> list[dict[str, Any]]:
+def clean_csv_rows(
+    rows: list[dict[str, Any]],
+    id_map: dict[str, str],
+    handle_tokens: list[str] | None = None,
+) -> list[dict[str, Any]]:
     out = []
     for row in rows:
         clean = {}
         for k, v in row.items():
             ck = k.lstrip("\ufeff")
-            if ck in ("user_id", "author_id", "sender_id"):
+            if ck in ("user_id", "author_id", "sender_id", "post_id", "comment_id", "target_id"):
                 clean[ck] = map_id(v, id_map)
             elif isinstance(v, str):
-                clean[ck] = scrub_text(v, id_map)
+                clean[ck] = scrub_text(v, id_map, handle_tokens)
             else:
                 clean[ck] = v
         out.append(clean)
@@ -193,11 +252,61 @@ def build_jiangxi() -> dict[str, Any]:
     comp_summary = read_json(base / "comparison" / "summary.json")
     calc_json = read_json(base / "comparison" / "behavior_analysis" / "calculations.json")
 
-    # Build deterministic stable anonymization map from shared initialization
+    # Build deterministic stable anonymization map from shared initialization & all archive entities
     init_state = read_json(base / "none" / "initialization" / "state.json")
     raw_user_ids = sorted(init_state["users"].keys())
-    id_map = {uid: f"jx_{i + 1:02d}" for i, uid in enumerate(raw_user_ids)}
+    id_map: dict[str, str] = {}
     idx_map = {uid: i for i, uid in enumerate(raw_user_ids)}
+    for i, uid in enumerate(raw_user_ids):
+        anon = f"jx_{i + 1:02d}"
+        id_map[uid] = anon
+        # Also map the bare numeric suffix (e.g., if LLM memory dropped the "weibo_user_" prefix)
+        m_num = re.search(r"(\d{7,15})$", uid)
+        if m_num:
+            id_map[m_num.group(1)] = anon
+
+    ext_author_ids: set[str] = set()
+    raw_post_ids: set[str] = set()
+    raw_comment_ids: set[str] = set()
+    video_handles: set[str] = set()
+
+    for g_id in ("none", "early", "late"):
+        snaps_dir = base / g_id / "snapshots"
+        for snap_dir in sorted([d for d in snaps_dir.iterdir() if d.is_dir()], key=lambda d: int(d.name)):
+            st = read_json(snap_dir / "state.json")
+            for pid, p in (st.get("posts") or {}).items():
+                if WB_POST_RE.fullmatch(pid):
+                    raw_post_ids.add(pid)
+                aid = str(p.get("author_id") or "")
+                if aid and aid not in id_map and aid != "external_jiangxi_official_source" and RAW_UID_RE.fullmatch(aid):
+                    ext_author_ids.add(aid)
+                for m in re.findall(r"([^\s，。；！？\"'\\、（）()\[\]【】]{2,30})的微博视频", str(p.get("text") or "")):
+                    video_handles.add(m)
+            for cid, c in (st.get("comments") or {}).items():
+                if WC_COMMENT_RE.fullmatch(cid):
+                    raw_comment_ids.add(cid)
+                aid = str(c.get("author_id") or "")
+                if aid and aid not in id_map and RAW_UID_RE.fullmatch(aid):
+                    ext_author_ids.add(aid)
+            # Scan user memories/profiles for any other bare numeric UIDs referenced by LLM text
+            for u in (st.get("users") or {}).values():
+                for field in ("profile", "short_term_memory", "long_term_memory"):
+                    for num in RAW_UID_RE.findall(str(u.get(field) or "")):
+                        if num not in id_map:
+                            ext_author_ids.add(num)
+            for mrow in read_jsonl(snap_dir / "memories.jsonl"):
+                for field in ("memory", "reflection"):
+                    for num in RAW_UID_RE.findall(str(mrow.get(field) or "")):
+                        if num not in id_map:
+                            ext_author_ids.add(num)
+
+    for i, aid in enumerate(stable_anon_order(ext_author_ids, "ext_author")):
+        id_map[aid] = f"jx_ext_{i + 1:02d}"
+    for i, pid in enumerate(stable_anon_order(raw_post_ids, "post_id")):
+        id_map[pid] = f"jx_post_{i + 1:02d}"
+    for i, cid in enumerate(stable_anon_order(raw_comment_ids, "comment_id")):
+        id_map[cid] = f"jx_cmt_{i + 1:02d}"
+    handle_tokens = sorted(video_handles, key=len, reverse=True)
 
     # Detect actual model from simulation assessments
     first_assess = read_jsonl(base / "none" / "simulation" / "assessments.jsonl")[0]
@@ -247,11 +356,11 @@ def build_jiangxi() -> dict[str, Any]:
             step = int(snap_dir.name)
             st = read_json(snap_dir / "state.json")
             users_clean = {
-                id_map[uid]: clean_user_jiangxi(u, id_map, idx_map)
+                id_map[uid]: clean_user_jiangxi(u, id_map, idx_map, handle_tokens)
                 for uid, u in st["users"].items()
             }
-            posts_clean = {pid: clean_post(p, id_map) for pid, p in st["posts"].items()}
-            comments_clean = {cid: clean_comment(c, id_map) for cid, c in st["comments"].items()}
+            posts_clean = {map_id(pid, id_map): clean_post(p, id_map, handle_tokens) for pid, p in st["posts"].items()}
+            comments_clean = {map_id(cid, id_map): clean_comment(c, id_map, handle_tokens) for cid, c in st["comments"].items()}
             edges_clean = [[id_map[a], id_map[b]] for a, b in st.get("edges", []) if a in id_map and b in id_map]
             friends_clean = [[id_map[a], id_map[b]] for a, b in st.get("friends", []) if a in id_map and b in id_map]
 
@@ -269,15 +378,15 @@ def build_jiangxi() -> dict[str, Any]:
             for tbl in ("posts", "comments", "actions", "exposures", "inputs", "memories", "relations", "messages"):
                 raw_rows = read_jsonl(snap_dir / f"{tbl}.jsonl")
                 if tbl == "posts":
-                    frame[tbl] = [clean_post(x, id_map) | {"step": step, "record_id": f"{step}:posts:{i}"} for i, x in enumerate(raw_rows)]
+                    frame[tbl] = [clean_post(x, id_map, handle_tokens) | {"step": step, "record_id": f"{step}:posts:{i}"} for i, x in enumerate(raw_rows)]
                 elif tbl == "comments":
-                    frame[tbl] = [clean_comment(x, id_map) | {"step": step, "record_id": f"{step}:comments:{i}"} for i, x in enumerate(raw_rows)]
+                    frame[tbl] = [clean_comment(x, id_map, handle_tokens) | {"step": step, "record_id": f"{step}:comments:{i}"} for i, x in enumerate(raw_rows)]
                 else:
-                    frame[tbl] = [clean_row(x, id_map, tbl, step, i) for i, x in enumerate(raw_rows)]
+                    frame[tbl] = [clean_row(x, id_map, tbl, step, i, handle_tokens) for i, x in enumerate(raw_rows)]
 
             # Use merged deferred assessments (main + supplemental) for this step
             frame["assessments"] = [
-                clean_row(x, id_map, f"assess_{x.get('measure', 'main')}", step, i)
+                clean_row(x, id_map, f"assess_{x.get('measure', 'main')}", step, i, handle_tokens)
                 for i, x in enumerate(assess_by_step.get(step, []))
             ]
 
@@ -355,11 +464,11 @@ def build_jiangxi() -> dict[str, Any]:
         "activity_by_step",
         "announcement_delivery",
     ]
-    tables = {name: clean_csv_rows(read_csv(comp_dir / f"{name}.csv"), id_map) for name in table_names}
+    tables = {name: clean_csv_rows(read_csv(comp_dir / f"{name}.csv"), id_map, handle_tokens) for name in table_names}
 
     # Scrub pairing_check & summary of any local paths
-    clean_pairing = json.loads(scrub_text(json.dumps(pairing_check, ensure_ascii=False), id_map))
-    clean_summary = json.loads(scrub_text(json.dumps(comp_summary, ensure_ascii=False), id_map))
+    clean_pairing = json.loads(scrub_text(json.dumps(pairing_check, ensure_ascii=False), id_map, handle_tokens))
+    clean_summary = json.loads(scrub_text(json.dumps(comp_summary, ensure_ascii=False), id_map, handle_tokens))
 
     bundle = {
         "schema_version": 2,
@@ -396,9 +505,16 @@ def build_jiangxi() -> dict[str, Any]:
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out_path = OUT_DIR / "jiangxi_historical.json"
-    # Final recursive scrub over serialized JSON to guarantee zero weibo_user_ IDs, URLs, or local paths leak in any nested key/ID
+    # Final recursive scrub over serialized JSON to guarantee zero raw UIDs, wb_/wc_ IDs, video handles, URLs, or local paths leak
     raw_json = json.dumps(bundle, ensure_ascii=False)
     raw_json = WEIBO_ID_RE.sub(lambda m: id_map.get(m.group(0), "agent_ext"), raw_json)
+    raw_json = WB_POST_RE.sub(lambda m: id_map.get(m.group(0), "jx_post_ext"), raw_json)
+    raw_json = WC_COMMENT_RE.sub(lambda m: id_map.get(m.group(0), "jx_cmt_ext"), raw_json)
+    raw_json = RAW_UID_RE.sub(lambda m: id_map.get(m.group(0), "jx_ext_anon"), raw_json)
+    raw_json = WEIBO_VIDEO_RE.sub("[视频来源已脱敏]", raw_json)
+    for token in handle_tokens:
+        if token and token in raw_json:
+            raw_json = raw_json.replace(token, "[外部账号]")
     raw_json = ABS_PATH_RE.sub("[路径已脱敏]", raw_json)
     out_path.write_text(raw_json, encoding="utf-8")
 
@@ -411,9 +527,14 @@ def build_jiangxi() -> dict[str, Any]:
         "provenance": bundle["provenance"],
         "verification": verification,
         "anonymization": {
-            "users_mapped": len(id_map),
-            "id_pattern": "jx_01..jx_50",
-            "stripped_fields": ["source_user_id", "source_metadata", "evidence", "reviewed_post_ids", "excluded_edited_post_ids", "llm_calls.jsonl", "absolute_paths", "urls"],
+            "users_mapped": len(raw_user_ids),
+            "external_authors_mapped": len(ext_author_ids),
+            "posts_mapped": len(raw_post_ids),
+            "comments_mapped": len(raw_comment_ids),
+            "video_handles_scrubbed": len(handle_tokens),
+            "id_pattern": "jx_01..jx_50 / jx_ext_01.. / jx_post_01.. / jx_cmt_01..",
+            "mapping_method": "salted_sha256_order_index",
+            "stripped_fields": ["source_user_id", "source_metadata", "evidence", "reviewed_post_ids", "excluded_edited_post_ids", "raw_author_id", "raw_external_uids", "raw_post_comment_ids", "weibo_video_handles", "llm_calls.jsonl", "absolute_paths", "urls"],
         },
     }
     (OUT_DIR / "jiangxi_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")

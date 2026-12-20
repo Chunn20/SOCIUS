@@ -18,6 +18,7 @@ export function toggleHelp(button){
  const key=button.dataset.help
  const note=document.getElementById('hint-'+key)
  const toggle=document.querySelector('[aria-controls="hint-'+key+'"]')
+ if(!note||!toggle)return
  note.hidden=!note.hidden
  toggle.setAttribute('aria-expanded',String(!note.hidden))
  if(note.hidden){closed.add(key);toggle.focus({preventScroll:true})}

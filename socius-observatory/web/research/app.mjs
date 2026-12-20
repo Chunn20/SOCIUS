@@ -13,7 +13,7 @@ import {work} from './work.mjs'
 import {
  DEFAULT_RUNTIME,createBlankProject,normalizeProject,
  cloneCaseAsProject,migrateLegacyEntry,toStudioPreviewConfig,
- scaleBundle,compilePythonConfig,buildResearchProtocolMd,renderRuntimeModal
+ scaleBundle,compileCliEngineConfig,compilePythonConfig,buildResearchProtocolMd,renderRuntimeModal
 } from './projects.mjs'
 import {samplesPage,computeBuilderResult} from './samples.mjs'
 import {analysis,exportRun} from './analytics.mjs'
@@ -27,6 +27,7 @@ import {endpoint} from './frames.mjs'
 import {ledger} from './observations.mjs'
 const storage='socius.platform.v2',legacyStorage='qingjing.socialsim.round3.v1'
 let timer,note,watch,epoch=0,histToken=0,catalog=[]
+const historicalCache=new Map()
 const defaultDraft=()=>({...structuredClone(preset),title:'自定义社会模拟实验 1'})
 const base={paths:'event',pathId:'',eventId:'',inbox:'all',parallel:'macro',id:'',name:'',runs:[],group:0,t:0,uid:'',page:'brand',tab:'profile',scope:'all',view:'feed',layer:'all',filter:'all',q:'',pins:{},camera:[0,0,1],rate:1,metric:'check',section:0,hidden:[],from:0,mode:'overview',colorMode:'score',scaleItem:'',loadingExp:false,expError:'',pendingCaseId:'',historicalCases:[],historicalMeta:null,samplePools:[],scalesCatalog:[],runtimeStatus:null,runtimeConfig:structuredClone(DEFAULT_RUNTIME),projects:[],activeProjectId:'',activeProject:createBlankProject(1),assistantDraft:'',sampleSubView:'overview',sampleFilter:{source:'all',gender:'all',age:'all',q:''},inspectedAgentId:'',selectedCohortIds:[],customImportedPeople:[],savedCohorts:[],draft:defaultDraft(),cfg:defaultDraft(),cohortBuilder:{step:0,minAge:'',maxAge:'',gender:'all',eduQ:'',constraintNote:'',sources:['cfps_youth','jiangxi_anon'],useImported:false,targetN:30,method:'stratified',seed:42,customAttrKey:'',customAttrVal:'',cohortName:'自定义研究人群'}}
 const s=structuredClone(base)
@@ -69,6 +70,7 @@ function syncActiveProject(){
  else s.projects=[s.activeProject,...(s.projects||[])]
 }
 function toast(t){clearTimeout(note);$('#notice').textContent=t;$('#notice').hidden=false;note=setTimeout(()=>$('#notice').hidden=true,3400)}
+function clearToast(){clearTimeout(note);const n=$('#notice');if(n)n.hidden=true}
 function save(){
  if(s.id&&(s.id.startsWith('historical:')||s.id.startsWith('project:')||!s.temp)){
    db.current=s.id
@@ -91,7 +93,7 @@ function load(entry,runs=null,historicalMeta=null){
  const userKeys=Object.keys(actualRuns[0]?.frames[0]?.state?.users||{})
  const defaultGroup=historicalMeta?.case_id==='jiangxi'?1:0
  const defaultT=historicalMeta?.case_id==='jiangxi'?4:historicalMeta?.case_id==='employment'?3:(runs?Math.max(0,actualRuns[0].frames.length-1):entry.c?.early||4)
- const defaultMetric=historicalMeta?.case_id==='employment'?'talk':'check'
+ const defaultMetric=(historicalMeta?.case_id==='employment'||entry.c?.customPreview)?'talk':'check'
  const savedPos=(isHist||!temp)?db.positions[entry.id]:null
  const validGroup=savedPos&&Number.isInteger(savedPos.group)&&savedPos.group>=0&&savedPos.group<actualRuns.length?savedPos.group:defaultGroup
  const validUid=savedPos?.uid&&userKeys.includes(savedPos.uid)?savedPos.uid:(userKeys.find(id=>actualRuns[0].frames[0].state.users[id].is_target)||userKeys[0]||'u01')
@@ -156,6 +158,18 @@ async function fetchRuntimeStatus(){
 async function openHistorical(caseId,targetPage='studio',opts={}){
  const myToken=++histToken
  const silent=Boolean(opts.silent)
+ const cached=historicalCache.get(caseId)
+ if(cached){
+   const hadSavedPos=Boolean(db.positions['historical:'+caseId])
+   load({id:'historical:'+caseId,c:{...preset,title:cached.summary.title||caseId}},cached.valid,cached.summary)
+   if(targetPage==='analysis'&&!hadSavedPos)s.t=max(s)
+   save()
+   if(!silent){
+     if(modal.open)modal.close()
+     if(targetPage)go(targetPage)
+   }else render(false)
+   return
+ }
  s.loadingExp=true;s.expError='';s.pendingCaseId=caseId
  if(!silent)open('载入历史真实实验','<div class="loading">正在从本地只读归档加载脱敏回放数据…</div>')
  else if(['studio','analysis'].includes(s.page))render(false)
@@ -173,6 +187,7 @@ async function openHistorical(caseId,targetPage='studio',opts={}){
    if(myToken!==histToken)return
    if(!silent&&!modal.open){s.loadingExp=false;return}
    const valid=rawRuns.map(r=>checked(r,'historical'))
+   historicalCache.set(caseId,{summary,valid})
    const hadSavedPos=Boolean(db.positions['historical:'+caseId])
    load({id:'historical:'+caseId,c:{...preset,title:summary.title||caseId}},valid,summary)
    if(targetPage==='analysis'&&!hadSavedPos)s.t=max(s)
@@ -221,7 +236,7 @@ function go(page){
  else location.hash=page
 }
 function route(){
- modal.close();stop();s.follow=false
+ clearToast();modal.close();stop();s.follow=false
  const [page,step]=location.hash.slice(1).split('/')
  if(page==='design'&&/^[1-6]$/.test(step))s.section=Number(step)-1
  if(page==='samples'&&/^[1-5]$/.test(step)){s.sampleSubView='builder';s.cohortBuilder.step=Number(step)-1}
@@ -656,7 +671,7 @@ async function act(cmd){
    if(a==='exportProtocol'&&v==='md')return download((s.activeProject.id||'socius')+'-protocol.md',buildResearchProtocolMd(s.activeProject,s.runtimeConfig),'text/markdown;charset=utf-8')
    syncActiveProject();save()
    if(selectedScale(s.activeProject))return saveBlob(s.activeProject.id+'-scale.zip',zip(scaleBundle(s.activeProject,s.runtimeConfig)))
-   return download((s.activeProject.id||'socius')+'-engine-config.json',compilePythonConfig(s.activeProject,s.runtimeConfig),'application/json;charset=utf-8')
+   return download((s.activeProject.id||'socius')+'-engine-config.json',compileCliEngineConfig(s.activeProject,s.runtimeConfig),'application/json;charset=utf-8')
  }
  case 'exportActiveMd':{
    syncActiveProject();save()
@@ -982,10 +997,10 @@ document.addEventListener('change',async ev=>{
          const next=tmp.content.querySelector('input[data-proj="'+field.dataset.proj+'"]')
          if(next){field.value=next.value;field.max=next.max;field.min=next.min}
        }
-       const dates=$('#measureDates')
-       if(dates)dates.textContent=tmp.content.querySelector('#measureDates').textContent
-       const bp=$('#draftInfo')
-       if(bp)bp.replaceWith(tmp.content.querySelector('#draftInfo'))
+       const dates=$('#measureDates'),nextDates=tmp.content.querySelector('#measureDates')
+       if(dates&&nextDates)dates.textContent=nextDates.textContent
+       const bp=$('#draftInfo'),nextBp=tmp.content.querySelector('#draftInfo')
+       if(bp&&nextBp)bp.replaceWith(nextBp)
        return
      }
      return render(true)

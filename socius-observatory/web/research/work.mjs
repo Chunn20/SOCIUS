@@ -235,6 +235,17 @@ function home(s){
 // ============================================================================
 // 2. LIVE VISUAL BLUEPRINT SVGS (Right Pane of #design)
 // ============================================================================
+function measurementTicksSvg(mSteps,xAt,yBase){
+ let lastX=-999,stagger=false
+ return mSteps.map(t=>{
+  const x=xAt(t)
+  if(x-lastX<26)stagger=!stagger
+  else stagger=false
+  lastX=x
+  const y=stagger?yBase+11:yBase
+  return `<text x="${x}" y="${y}" text-anchor="middle" fill="#3254D1" font-size="8.5" font-family="JetBrains Mono,monospace">◆T${t}</text>`
+ }).join('')
+}
 function armsBlueprintSvg(proj){
  const T=proj.n_steps||12
  const mSteps=getMeasurementSteps(proj)
@@ -263,7 +274,7 @@ function armsBlueprintSvg(proj){
  if(proj.paradigm==='timing_3arm'){
   const eStep=proj.early_step||4,lStep=proj.late_step||8
   const forkX=xAt(Math.max(0,eStep-1))
-  return `<svg class="bpSvg" viewBox="0 0 336 154" aria-label="三组共享前缀时机配对图">
+  return `<svg class="bpSvg" viewBox="0 0 336 162" aria-label="三组共享前缀时机配对图">
    <text x="12" y="16" fill="#525462" font-size="10.5" font-weight="600">共享初始化与干预前历史（copy_prefix）</text>
    <!-- Shared trunk T0..Te-1 -->
    <line x1="${xAt(0)}" y1="74" x2="${forkX}" y2="74" stroke="#0E0E10" stroke-width="2.6"/>
@@ -280,13 +291,13 @@ function armsBlueprintSvg(proj){
    <circle cx="${xAt(lStep)}" cy="108" r="4.5" fill="${palette[2]}"/>
    <text x="${xAt(lStep)}" y="123" text-anchor="middle" fill="${palette[2]}" font-size="9.5" font-family="JetBrains Mono,monospace">★T${lStep}</text>
    <!-- Measurement diamonds -->
-   ${mSteps.map(t=>`<text x="${xAt(t)}" y="144" text-anchor="middle" fill="#3254D1" font-size="9" font-family="JetBrains Mono,monospace">◆T${t}</text>`).join('')}
+   ${measurementTicksSvg(mSteps,xAt,142)}
   </svg>`
  }
 
  if(proj.paradigm==='single_factor'){
   const iv=proj.intervention_step||4
-  return `<svg class="bpSvg" viewBox="0 0 336 132" aria-label="单因素对照时间轴">
+  return `<svg class="bpSvg" viewBox="0 0 336 140" aria-label="单因素对照时间轴">
    <text x="12" y="16" fill="#525462" font-size="10.5" font-weight="600">共享 T0 初始人群 · 单变量净效应对照</text>
    <text x="10" y="52" fill="${palette[0]}" font-size="10.5" font-weight="600">对照组</text>
    <line x1="${xAt(0)}" y1="48" x2="${xAt(T)}" y2="48" stroke="${palette[0]}" stroke-width="2" stroke-dasharray="4 3"/>
@@ -294,18 +305,18 @@ function armsBlueprintSvg(proj){
    <line x1="${xAt(0)}" y1="84" x2="${xAt(T)}" y2="84" stroke="${palette[1]}" stroke-width="2.4"/>
    <circle cx="${xAt(iv)}" cy="84" r="5" fill="${palette[1]}"/>
    <text x="${xAt(iv)}" y="74" text-anchor="middle" fill="${palette[1]}" font-size="10" font-family="JetBrains Mono,monospace">★T${iv} 投放</text>
-   ${mSteps.map(t=>`<text x="${xAt(t)}" y="118" text-anchor="middle" fill="#3254D1" font-size="9" font-family="JetBrains Mono,monospace">◆T${t}</text>`).join('')}
+   ${measurementTicksSvg(mSteps,xAt,116)}
   </svg>`
  }
 
  // Exploratory single arm
- return `<svg class="bpSvg" viewBox="0 0 336 108" aria-label="探索性模拟时间轴">
+ return `<svg class="bpSvg" viewBox="0 0 336 116" aria-label="探索性模拟时间轴">
   <text x="12" y="16" fill="#525462" font-size="10.5" font-weight="600">单组基线自发演化轨迹（无外部刺激注入）</text>
   <text x="10" y="56" fill="#3254D1" font-size="10.5" font-weight="600">基线组</text>
   <line x1="${xAt(0)}" y1="52" x2="${xAt(T)}" y2="52" stroke="#3254D1" stroke-width="2.4"/>
   <circle cx="${xAt(0)}" cy="52" r="4" fill="#0E0E10"/>
   <circle cx="${xAt(T)}" cy="52" r="4" fill="#3254D1"/>
-  ${mSteps.map(t=>`<text x="${xAt(t)}" y="88" text-anchor="middle" fill="#3254D1" font-size="9" font-family="JetBrains Mono,monospace">◆T${t}</text>`).join('')}
+  ${measurementTicksSvg(mSteps,xAt,86)}
  </svg>`
 }
 
@@ -316,8 +327,8 @@ function envNetworkBlueprintSvg(proj){
  const pts=[]
  for(let i=0;i<n;i++){
   const ang=(2*Math.PI*i)/n - Math.PI/2
-  const r=i<inf?22:50+(i%2)*11
-  pts.push([92+Math.cos(ang)*r,66+Math.sin(ang)*r,i<inf])
+  const r=i<inf?17:36+(i%2)*8
+  pts.push([91+Math.cos(ang)*r,66+Math.sin(ang)*r,i<inf])
  }
  const edges=[]
  const stepStride=Math.max(1,Math.round(1/Math.max(0.08,prob)))
@@ -343,12 +354,13 @@ function envNetworkBlueprintSvg(proj){
   return width>0?`<rect x="${rx}" y="44" width="${width}" height="14" fill="${col}" title="${lbl}: ${w}"/>`:''
  }).join('')
 
- return `<svg class="bpSvg" viewBox="0 0 336 134" aria-label="网络密度与推荐权重预览">
-  <rect x="6" y="6" width="170" height="122" rx="4" fill="#FAFBFD" stroke="#E3E5EC"/>
+ return `<svg class="bpSvg" viewBox="0 0 336 142" aria-label="网络密度与推荐权重预览">
+  <rect x="6" y="6" width="170" height="130" rx="4" fill="#FAFBFD" stroke="#E3E5EC"/>
   ${edges.join('')}
-  ${pts.map(([x,y,isLeader])=>`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isLeader?5.2:3.4}" fill="${isLeader?'#9A6015':'#3254D1'}" opacity="${isLeader?1:.82}"/>`).join('')}
+  ${pts.map(([x,y,isLeader])=>`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isLeader?4.8:3.1}" fill="${isLeader?'#9A6015':'#3254D1'}" opacity="${isLeader?1:.82}"/>`).join('')}
   <text x="14" y="20" fill="#525462" font-size="9.5" font-weight="600">网络密度 p=${proj.follow_probability}</text>
-  <text x="14" y="121" fill="#767887" font-size="9">● 成员 ${proj.n_users}　● 领袖 ${proj.n_influencers}</text>
+  <rect x="12" y="114" width="158" height="17" rx="3" fill="rgba(250,251,253,.92)"/>
+  <text x="16" y="126" fill="#525462" font-size="9">● 成员 ${proj.n_users}　● 领袖 ${proj.n_influencers}</text>
 
   <text x="188" y="24" fill="#525462" font-size="10" font-weight="600">${proj.recommendation==='llm'?'LLM 语义重排 + 候选筛选':'基线推荐四维权重构成'}</text>
   <text x="188" y="38" fill="#767887" font-size="9.5">每步推送 ${proj.recommendation_count} 条 / 候选 ${proj.candidate_count} 条</text>

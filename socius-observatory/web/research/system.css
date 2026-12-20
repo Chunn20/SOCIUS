@@ -68,6 +68,7 @@ small,.hint{font-size:var(--small);color:var(--muted)}
 .mainbar nav button.quiet:hover{color:var(--ink);background:transparent}
 .mainbar nav button.selected{color:var(--brand);border-bottom-color:var(--brand);font-weight:600}
 @media(max-width:1280px){.mainbar{gap:12px;padding-inline:18px}.mainbar nav{margin-left:14px;gap:2px}.mainbar nav button.quiet{padding:0 9px}}
+@media(max-width:768px){#app{min-width:0}.mainbar{overflow-x:auto;scrollbar-width:none;gap:8px;padding-inline:12px}.mainbar::-webkit-scrollbar{display:none}.mainbar nav{margin-left:6px}.mainbar nav button.quiet{padding:0 8px;font-size:12.5px}}
 
 /* Brand Wordmark & Capsule Avatar */
 .logo{font-family:var(--display);font-size:15px;font-weight:600;white-space:nowrap;gap:9px;color:var(--ink)}

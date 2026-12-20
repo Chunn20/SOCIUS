@@ -7,16 +7,15 @@
  * refined with bright museum-gallery lighting on Carbon Black (#0E0E10).
  */
 
-const THREE_CDNS = [
-  'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js',
-  'https://unpkg.com/three@0.164.1/build/three.module.js'
+const THREE_SOURCES = [
+  '../vendor/three.module.min.js'
 ]
 
 let threePromise = null
 async function loadThree() {
   if (!threePromise) {
     threePromise = (async () => {
-      for (const url of THREE_CDNS) {
+      for (const url of THREE_SOURCES) {
         try {
           return await import(url)
         } catch {}
@@ -100,7 +99,17 @@ export async function createSandbox3D(container, callbacks = {}) {
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+  let renderer
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+  } catch {
+    callbacks.onFallback?.()
+    return null
+  }
+  if (!renderer || !renderer.domElement) {
+    callbacks.onFallback?.()
+    return null
+  }
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight)
   renderer.shadowMap.enabled = true

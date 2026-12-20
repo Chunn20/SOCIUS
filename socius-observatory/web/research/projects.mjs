@@ -255,7 +255,7 @@ export function cloneCaseAsProject(caseId,samplePools=[],seq=1){
   follow_probability:0.2,
   n_friend_pairs:2,
   recommendation:'baseline',
-  recommendation_count:4,
+  recommendation_count:1,
   n_steps:12,
   early_step:4,
   late_step:8,
@@ -352,21 +352,21 @@ export function auditExperimentDesign(proj,samplePools=[]){
  const issues=[] // {level:'conflict'|'missing'|'tip', stage:number, text:string}
  const pendingFields=Object.entries(proj.provenance||{}).filter(([,v])=>v==='assistant_pending').map(([k])=>k)
 
- if(!proj.topic?.trim())issues.push({level:'missing',stage:0,text:'尚未填写核心研究议题（Stage 1），模拟引擎初始化与兴趣匹配需要明确议题语境。'})
+ if(!proj.topic?.trim())issues.push({level:'missing',stage:0,text:'尚未填写核心研究议题（第 1 步），模拟引擎初始化与兴趣匹配需要明确议题语境。'})
  if(proj.paradigm==='timing_3arm'){
   if(proj.early_step>=proj.late_step)issues.push({level:'conflict',stage:3,text:`早干预步（T${proj.early_step}）必须早于晚干预步（T${proj.late_step}）。`})
   if(proj.late_step>proj.n_steps)issues.push({level:'conflict',stage:3,text:`晚干预步（T${proj.late_step}）超出总步数（T${proj.n_steps}）。`})
-  if(!proj.stimulus_text?.trim())issues.push({level:'missing',stage:3,text:'干预时机配对实验需要提供待投放的干预/通报文本（Stage 4）。'})
+  if(!proj.stimulus_text?.trim())issues.push({level:'missing',stage:3,text:'干预时机配对实验需要提供待投放的干预/通报文本（第 4 步）。'})
  }
  if(proj.paradigm==='single_factor'&&!proj.stimulus_text?.trim()){
-  issues.push({level:'missing',stage:3,text:'单因素对照实验尚未配置实验组的刺激/干预材料（Stage 4）。'})
+  issues.push({level:'missing',stage:3,text:'单因素对照实验尚未配置实验组的刺激/干预材料（第 4 步）。'})
  }
  if(proj.paradigm==='factorial_2x2'){
   const cells=[proj.cell_A1B1,proj.cell_A1B2,proj.cell_A2B1,proj.cell_A2B2]
-  if(cells.some(c=>!c?.trim()))issues.push({level:'missing',stage:3,text:'2×2 双因素实验还有部分实验单元（Cell）未填写具体刺激说明（Stage 4）。'})
+  if(cells.some(c=>!c?.trim()))issues.push({level:'missing',stage:3,text:'2×2 双因素实验还有部分实验单元（Cell）未填写具体刺激说明（第 4 步）。'})
  }
  if(!proj.seed_posts_text?.trim()){
-  issues.push({level:'missing',stage:3,text:'尚未提供 T0 初始社区种子帖（Stage 4），建议提供 2–5 条初始讨论帖启动互动。'})
+  issues.push({level:'missing',stage:3,text:'尚未提供 T0 初始社区种子帖（第 4 步），建议提供 2–5 条初始讨论帖启动互动。'})
  }
  // Cohort size vs pool check
  if(proj.cohortSource==='pool_jiangxi'&&proj.n_users>50){
@@ -474,6 +474,12 @@ export function compilePythonConfig(proj,runtime=DEFAULT_RUNTIME){
  return JSON.stringify(engineConfig,null,2)
 }
 
+// CLI-strict single-run engine config (strips non-CLI protocol & supplemental keys so python3 -m socialsim accepts it)
+export function compileCliEngineConfig(proj,runtime=DEFAULT_RUNTIME){
+ const {socius_experiment_protocol:_protocol,supplemental_scale_path:_supp,...config}=JSON.parse(compilePythonConfig(proj,runtime))
+ return JSON.stringify(config,null,2)
+}
+
 // Keep the study protocol alongside, but outside, the CLI's strict config schema.
 export function scaleBundle(proj,runtime=DEFAULT_RUNTIME){
  const {socius_experiment_protocol:protocol,supplemental_scale_path,...config}=JSON.parse(compilePythonConfig(proj,runtime))
@@ -564,6 +570,11 @@ export function toStudioPreviewConfig(proj,samplePools=[]){
  }
  return {
   title:proj.title+'（本地结构预演）',
+  customPreview:true,
+  paradigm:proj.paradigm||'single_factor',
+  topic:proj.topic||proj.title,
+  interventionStep:Math.max(1,Math.min(steps-1,Number(proj.intervention_step)||early)),
+  enableRelationUpdates:Boolean(proj.enable_relation_updates),
   n:people?.length?people.length:n,
   leaders:Math.max(0,Math.min(people?.length||n,Number(proj.n_influencers)??2)),
   degree:Math.max(1,Math.min(5,Math.round((proj.follow_probability||0.2)*12))),

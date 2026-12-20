@@ -1,0 +1,45 @@
+name: Privacy & Contract Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run automated privacy & sensitive-identifier check
+        run: python3 -B scripts/check_privacy.py
+      - name: Verify frontend ES module syntax & CLI config export contract
+        run: |
+          node --experimental-default-type=module -e '
+            import fs from "node:fs";
+            import { createBlankProject, cloneCaseAsProject, compileCliEngineConfig, scaleBundle } from "./socius-observatory/web/research/projects.mjs";
+            import { selectCustom } from "./socius-observatory/web/research/custom-scales.mjs";
+            import { fixtures, validate } from "./socius-observatory/web/research/frames.mjs";
+            import { toStudioPreviewConfig } from "./socius-observatory/web/research/projects.mjs";
+            const defaults = new Set([...Object.keys(JSON.parse(fs.readFileSync("configs/default.json", "utf8"))), "scale_path", "content_path", "run_id"]);
+            const p1 = createBlankProject(1);
+            const c1 = JSON.parse(compileCliEngineConfig(p1));
+            const bad1 = Object.keys(c1).filter(k => !defaults.has(k));
+            if (bad1.length) throw Error("Plain export has non-CLI keys: " + bad1.join(","));
+            const p2 = createBlankProject(2);
+            selectCustom(p2, { id: "scale_ci", title: "CI量表", items: [{ name: "Q1", score: { 1: "低", 2: "高" }, nullable: true }] });
+            const c2 = JSON.parse(scaleBundle(p2)["engine-config.json"]);
+            const bad2 = Object.keys(c2).filter(k => !defaults.has(k));
+            if (bad2.length) throw Error("Custom scale bundle has non-CLI keys: " + bad2.join(","));
+            const jx = cloneCaseAsProject("jiangxi", [], 3);
+            if (jx.recommendation_count !== 1) throw Error("Jiangxi template recommendation_count mismatch: " + jx.recommendation_count);
+            const prev = fixtures(validate(toStudioPreviewConfig(p1, [])), p1.id);
+            const txt = JSON.stringify(prev);
+            if (/江西|演唱会|低保/.test(txt)) throw Error("Custom preview leaked Jiangxi strings!");
+            console.log("ALL_CI_CONTRACTS_PASSED");
+          '

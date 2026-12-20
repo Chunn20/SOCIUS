@@ -56,7 +56,7 @@ function evolutionStrip(s,f){
  const rp=forwards(r,s.t).length
  const annNow=f.posts.find(p=>p.announcement_id)
  const sampleComment=acts.find(a=>a.action==='comment'||a.action==='reply')
- const highlight=annNow?`官方通报于 T${s.t} 发布并广播送达`:rp?`本步新增 ${rp} 人次转发路径二次浏览`:sampleComment?`${person(f,sampleComment.user_id).name}：${sampleComment.text.slice(0,42)}${sampleComment.text.length>42?'…':''}`:s.t===0?`初始化基线 · ${s.runs.length} 组`:'本步社区持续互动演化'
+ const highlight=annNow?(s.runs[0]?.mode==='demo'&&s.cfg?.customPreview?`实验刺激材料于 T${s.t} 投放（结构预演）`:`官方通报于 T${s.t} 发布并广播送达`):rp?`本步新增 ${rp} 人次转发路径二次浏览`:sampleComment?`${person(f,sampleComment.user_id).name}：${sampleComment.text.slice(0,42)}${sampleComment.text.length>42?'…':''}`:s.t===0?`初始化基线 · ${s.runs.length} 组`:'本步社区持续互动演化'
  return `<div class="evoStrip row gap"><div class="evoKpi"><small>本步执行动作</small><b>${acts.length} <em class="${deltaAct>0?'up':deltaAct<0?'down':''}">${actTag}</em></b></div>
  <div class="evoKpi"><small>本步活跃成员</small><b>${activeN} <small>/ ${totalN}</small></b></div>
  <div class="evoKpi" title="${e(ps.title)}"><small>${sc.item?e(ps.hint)+' · T'+sc.step+' 均分 (n='+sc.n+')':'无测评'}</small><b>${sc.mean!=null?`<span class="swatch" style="background:${scoreColor(sc.mean)}"></span>${sc.mean.toFixed(2)}`:'—'}${scDelta!=null?` <em class="${scDelta>0?'up':scDelta<0?'down':''}">${scDelta>0?'+':''}${scDelta.toFixed(2)}</em>`:''}</b></div>
@@ -74,7 +74,7 @@ function feed(s,f){
  const hasAnnouncements=s.runs.some(r=>r.release!=null||r.frames.some(fr=>values(fr.state.posts).some(p=>p.announcement_id)))
  const scopeTabs=hasAnnouncements?[['all','全部帖子'],['delta','本步行动'],['mine','跟随个体'],['notice','通报']]:[['all','全部帖子'],['delta','本步行动'],['mine','跟随个体']]
  const activeScope=!hasAnnouncements&&s.scope==='notice'?'all':s.scope
- return `${evolutionStrip(s,f)}<div class="spread subhead"><div class="row"><h2>社区动态</h2>${(s.runs[0].mode==='demo'||(s.runs[0].mode==='historical'&&s.historicalMeta?.case_id==='jiangxi'))?btn('claims','说法核对','book','link'):''}</div>
+ return `${evolutionStrip(s,f)}<div class="spread subhead"><div class="row"><h2>社区动态</h2>${(s.runs[0].mode==='historical'&&s.historicalMeta?.case_id==='jiangxi')?btn('claims','说法核对','book','link'):''}</div>
  ${tabs('scope',scopeTabs,activeScope)}</div>
  <div class="scroll grow feed" id="feed">${activeScope==='delta'?stepActs.map(a=>{
    const pid=rootId(f,a),p=f.state.posts[pid],actLabel=labels[a.action]||a.action
@@ -94,7 +94,7 @@ export function inspect(s,f){
  }
  if(s.tab==='profile'){
    cards.push(`<div class="spread"><h4>初始画像 · T0</h4>${pool?btn('pool','样本库','up','link'):''}</div>${pool?`<small>${e(pool.name)} · ${e(pool.user_id)}</small>`:''}<p class="profileText">${e(base.profile||'无描述')}</p>
-   <div class="row wrap">${Object.entries(base.demographic||{}).map(([k,v])=>`<small>${k==='age'?'年龄':e(k)}　${e(v)}</small>`).join('')}${u.leader?'<small>意见领袖</small>':''}</div>
+   <div class="row wrap">${Object.entries(base.demographic||{}).map(([k,v])=>`<small>${k==='age'?'年龄':e(k)}　${v==null||v===''?'—':e(v)}</small>`).join('')}${u.leader?'<small>意见领袖</small>':''}</div>
    <h4 class="spread">本步接触与行为</h4>
    <div class="readouts">${[['曝光',shown],['曝光已读',browse],['执行',done(f).filter(a=>a.user_id===id).length]].map(([l,n])=>`<div><strong>${n}</strong> ${l}</div>`).join('')}</div>
    <h4>最近活动</h4>`)
@@ -113,9 +113,10 @@ export function inspect(s,f){
 }
 function compare(s){
  const isEmp=s.historicalMeta?.case_id==='employment'
+ const isJx=s.runs[0]?.mode==='historical'&&s.historicalMeta?.case_id==='jiangxi'
  const ps=primaryScale(s)
  const referenceTime=s.pins[0]??s.t,ref=frame(s,0,referenceTime)
- const bins=isEmp?[['talk','评论与回复'],['share','转发'],['browse','实际浏览'],['like','点赞']]:[['talk','评论与回复'],['share','转发'],['check','核查相关发言'],['see','通报已读']]
+ const bins=isJx?[['talk','评论与回复'],['share','转发'],['check','核查相关发言'],['see','通报已读']]:[['talk','评论与回复'],['share','转发'],['browse','实际浏览'],['like','点赞']]
  const cm=s.colorMode??(s.runs[0]?.mode==='historical'?'score':'group')
  return `<div class="compareBar spread"><div class="row gap">${tabs('parallel',[['macro','群体网络'],['actor','同一成员'],['env','环境条件']],s.parallel)}<small>${s.parallel==='actor'?e(person(frame(s),s.uid).name):'图钉固定单列'}</small></div>
  <div class="row gap">${s.parallel==='macro'?`<small>成员间当步互动 · 同坐标</small><select id="colorMode" aria-label="节点着色方式">${[['score','按 '+ps.short+' 染色'],['group','按成员辨识色']].map(([v,n])=>`<option value="${v}" ${cm===v?'selected':''}>${e(n)}</option>`).join('')}</select>`:btn('canvas',s.wide?'恢复面板':'展开对照','expand','quiet')}</div></div>
@@ -125,7 +126,7 @@ function compare(s){
    const actN=f?done(f).length:0,refActN=ref?done(ref).length:0,actD=t===referenceTime?actN-refActN:null
    const scD=sc.mean!=null&&refSc.mean!=null&&t===referenceTime?sc.mean-refSc.mean:null
    return `<section style="--group:${light[i%light.length]}"><div class="spread"><b>${e(group(r))}</b><time>T${t}</time><div class="row">${ib('hold:'+i,pinned?'同步到主时间轴':'暂停本列','pin',pinned?'chosen':'')}${ib('solo:'+i,'展开本组','expand')}</div></div>
-   <small>${pinned?'已固定 · ':''}${isEmp?'2×2 因子实验组':r.release==null?'不设通报':(f&&values(f.state.posts).some(p=>p.announcement_id)?'已发布通报':'计划发布')+' T'+r.release}</small>
+   <small>${pinned?'已固定 · ':''}${isEmp?'2×2 因子实验组':s.cfg?.customPreview?(r.release==null?'无干预对照':`干预投放 T${r.release}`):r.release==null?'不设通报':(f&&values(f.state.posts).some(p=>p.announcement_id)?'已发布通报':'计划发布')+' T'+r.release}</small>
    ${!f?empty('本步尚未提交'):s.parallel!=='macro'&&u.idx>=0?sideBySide(s,r,i,t,u):`<div class="syncNet">${network(s,'sync',{groupIdx:i,tOverride:t,colorMode:cm})}</div>
    <div class="syncStats spread"><div><small>当步执行</small><b>${actN}</b><em>${i===0?'参照':actD==null?'':actD>0?'+'+actD:actD}</em></div>
    <div title="${e(ps.title)}"><small>${e(ps.hint)} · T${sc.step??'—'} (${sc.n})</small><b>${sc.mean!=null?sc.mean.toFixed(2):'—'}</b><em>${i===0?'参照':scD==null?'':(scD>0?'+':'')+scD.toFixed(2)}</em></div>
@@ -141,7 +142,7 @@ function compare(s){
 export function timeline(s){
  const r=s.runs[s.group],end=max(s),total=Math.max(1,end,...s.runs.map(r=>+r.config?.n_steps||0))
  const heights=r.frames.slice(0,s.t+1).map(f=>done(f).length),hi=Math.max(1,...heights)
- const planned=r.mode==='demo'?schedule(s.cfg):r.frames.filter(f=>f.assessments?.length).map(f=>f.step)
+ const planned=(r.mode==='demo'&&!s.cfg?.customPreview)?schedule(s.cfg):r.frames.filter(f=>f.assessments?.length).map(f=>f.step)
  const stride=Math.ceil(total/14),ticks=new Set([0,total,...s.runs.map(x=>x.release).filter(t=>t>0&&t<=total),...planned])
  for(let t=0;t<total;t+=stride)ticks.add(t)
  return `<footer class="player row gap"><div class="row playkeys">${ib('replay','从头回放','reset')}${ib('step:-1','上一步','prev')}${ib('play',s.play?'暂停回放':'播放回放',s.play?'pause':'play','play')}${ib('step:1','下一步','next')}</div>

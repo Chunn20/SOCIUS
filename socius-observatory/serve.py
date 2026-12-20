@@ -12,6 +12,7 @@ import threading
 DEMO = Path(__file__).resolve().parent
 WEB = DEMO / 'web'
 DERIVED = DEMO.parent / 'research-demo2-round3' / 'derived'
+STATIC_API = WEB / 'static-api'
 sys.path.insert(0, str(WEB))
 from server import PreviewHandler, CaseLibrary
 
@@ -367,6 +368,37 @@ def inspect_runtime_status(project_root: Path):
     }
 
 
+class StaticApiArchiveStore:
+    """Fallback read-only accessor backed by committed web/static-api/*.json for fresh clones."""
+
+    def __init__(self, static_dir: Path):
+        self.dir = static_dir
+
+    def _read_json(self, *parts: str):
+        p = self.dir.joinpath(*parts)
+        if not p.is_file():
+            return None
+        try:
+            return json.loads(p.read_text(encoding='utf-8'))
+        except (OSError, json.JSONDecodeError):
+            return None
+
+    def list_cases(self):
+        return self._read_json('historical', 'cases.json') or {'cases': []}
+
+    def summary(self, case_id: str):
+        return self._read_json('historical', case_id, 'summary.json')
+
+    def comparison(self, case_id: str):
+        return self._read_json('historical', case_id, 'comparison.json')
+
+    def run_group(self, case_id: str, group_id: str):
+        return self._read_json('historical', case_id, 'run', f'{group_id}.json')
+
+    def sample_pools(self, _project_root: Path):
+        return self._read_json('samples.json') or {'total_personas': 0, 'method_count': 0, 'pools': []}
+
+
 class ResearchHandler(PreviewHandler):
     def _static(self, parts):
         return super()._static(parts or ['research.html'])
@@ -376,14 +408,18 @@ class ResearchHandler(PreviewHandler):
             parts = self._path()
             root = getattr(self.server, 'project_root', DEMO.parent)
             if parts == ['api', 'v1', 'scales']:
-                return self._json(200, load_scales_catalog(root))
+                data = load_scales_catalog(root)
+                if not data.get('scales') and (STATIC_API / 'scales.json').is_file():
+                    data = json.loads((STATIC_API / 'scales.json').read_text(encoding='utf-8'))
+                return self._json(200, data)
             if parts == ['api', 'v1', 'runtime', 'status']:
                 return self._json(200, inspect_runtime_status(root))
             if parts == ['api', 'v1', 'samples']:
                 store = getattr(self.server, 'historical', None)
-                if store is None:
-                    return self._json(200, {'pools': []})
-                return self._json(200, store.sample_pools(root))
+                data = store.sample_pools(root) if store is not None else {'pools': []}
+                if not data.get('pools') and (STATIC_API / 'samples.json').is_file():
+                    data = json.loads((STATIC_API / 'samples.json').read_text(encoding='utf-8'))
+                return self._json(200, data)
             if parts[:3] == ['api', 'v1', 'historical']:
                 store = getattr(self.server, 'historical', None)
                 if store is None:
@@ -472,7 +508,12 @@ def main():
         server.project_root = root
         server.engine = engine
         server.library = CaseLibrary(WEB, bootstrap=False)
-        server.historical = HistoricalArchiveStore(DERIVED) if DERIVED.is_dir() else None
+        if DERIVED.is_dir() and any(DERIVED.glob('*_historical.json')):
+            server.historical = HistoricalArchiveStore(DERIVED)
+        elif STATIC_API.is_dir():
+            server.historical = StaticApiArchiveStore(STATIC_API)
+        else:
+            server.historical = None
         print(f'SOCIUS Platform  {url}\n请保留此终端，按 Control+C 停止服务。', flush=True)
         if args.open_browser:
             open_preview(url)

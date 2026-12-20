@@ -25,23 +25,30 @@ function plot(s){
  const shown=s.runs.map((r,i)=>({r,i,seq:seriesFor(s,r).filter(p=>p.t>=s.from)})).filter(x=>!s.hidden.includes(x.i))
  const sample=shown.flatMap(x=>x.seq),top=Math.max(1,...sample.map(p=>p.sum))
  const inc=Math.max(1,Math.ceil(top/4)),limit=inc*4
- const x=t=>60+675*(t-s.from)/Math.max(1,s.t-s.from),y=v=>286-188*v/limit
+ const multiRowLegend=shown.length>3
+ const legendH=multiRowLegend?24:0
+ const x=t=>60+675*(t-s.from)/Math.max(1,s.t-s.from),y=v=>286+legendH-188*v/limit
  const anchor=r=>{
    const near=shown.find(b=>b.r!==r&&b.r.release!=null&&b.r.release>=s.from&&b.r.release<=s.t&&Math.abs(x(b.r.release)-x(r.release))<70)
    return !near?'middle':r.release<near.r.release?'end':'start'
  }
  const title=label(s)+' · '+unit(s)+(s.mode==='individual'?' / '+person(frame(s),s.uid).name.slice(0,14):'')
- return `<svg id="trend" xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" style="${chartFont}" fill="#546672" aria-label="${e(title)}">
- <rect width="800" height="360" fill="white"/><text x="24" y="32" fill="#18242d" font-size="17" font-weight="600">${e(title)}</text>
+ const svgH=360+legendH
+ return `<svg id="trend" xmlns="http://www.w3.org/2000/svg" width="800" height="${svgH}" viewBox="0 0 800 ${svgH}" style="${chartFont}" fill="#546672" aria-label="${e(title)}">
+ <rect width="800" height="${svgH}" fill="white"/><text x="24" y="32" fill="#18242d" font-size="17" font-weight="600">${e(title)}</text>
  <text x="766" y="30" text-anchor="end" font-size="13">${origins[s.runs[0].mode]}　/　T${s.from} – T${s.t}</text>
- ${shown.map(({r,i},j)=>`<g transform="translate(${26+j*195},58)"><path stroke="${palette[i]}" d="M0 0h27" stroke-width="3"/><text x="36" y="4" font-size="13">${e(shorten(group(r),10))}　${sum(s,r)??'—'}</text></g>`).join('')}
+ ${shown.map(({r,i},j)=>{
+   const lx=multiRowLegend?(26+(j%2)*370):(26+j*240)
+   const ly=multiRowLegend?(54+Math.floor(j/2)*22):58
+   return `<g transform="translate(${lx},${ly})"><path stroke="${palette[i]}" d="M0 0h27" stroke-width="3"/><text x="36" y="4" font-size="13">${e(shorten(group(r),multiRowLegend?18:14))}　${sum(s,r)??'—'}</text></g>`
+ }).join('')}
  ${Array.from({length:5},(_,j)=>`<path d="M60 ${y(j*inc)}H735" stroke="#e0e6eb"/><text x="45" y="${y(j*inc)+4}" text-anchor="end">${j*inc}</text>`).join('')}
- <rect x="${x(s.t)-9}" y="98" width="18" height="188" fill="#e9eff3" opacity=".8"/>
- ${shown.map(({r,i})=>r.release!=null&&r.release>=s.from&&r.release<=s.t?`<path d="M${x(r.release)} 95V286" stroke="${palette[i]}" stroke-dasharray="4 5"/><text x="${x(r.release)}" y="88" text-anchor="${anchor(r)}" fill="${palette[i]}">T${r.release} 发布</text>`:'').join('')}
+ <rect x="${x(s.t)-9}" y="${98+legendH}" width="18" height="188" fill="#e9eff3" opacity=".8"/>
+ ${shown.map(({r,i})=>r.release!=null&&r.release>=s.from&&r.release<=s.t?`<path d="M${x(r.release)} ${95+legendH}V${286+legendH}" stroke="${palette[i]}" stroke-dasharray="4 5"/><text x="${x(r.release)}" y="${88+legendH}" text-anchor="${anchor(r)}" fill="${palette[i]}">T${r.release} 发布</text>`:'').join('')}
  ${shown.map(({i,seq,r})=>`<polyline fill="none" stroke="${palette[i]}" stroke-dasharray="${['none','10 4','3 4','6 3 2 3'][i%4]}" stroke-width="2.6" stroke-linejoin="round" points="${seq.map(p=>x(p.t)+','+y(p.sum)).join(' ')}"/>
  ${seq.map(p=>`<circle class="point" tabindex="0" role="button" data-do="${point(s,i,p.t)}" cx="${x(p.t)}" cy="${y(p.sum)}" r="${p.t===s.t?5:4}" stroke-width="2.2" fill="white" stroke="${palette[i]}" data-hint="${e(group(r))} · T${p.t}　${unit(s)} ${p.sum}　当步 ${p.n}"><title>${e(group(r))} · T${p.t} · ${p.sum}</title></circle>`).join('')}`).join('')}
- ${Array.from({length:s.t-s.from+1},(_,j)=>j+s.from).filter(t=>t===s.t||(t-s.from)%Math.ceil((s.t-s.from+1)/15)===0).map(t=>`<text x="${x(t)}" y="310" text-anchor="middle">T${t}</text>`).join('')}
- <text x="60" y="342" font-size="13">${e(s.name.slice(0,32))}　 ·　${s.mode==='individual'?e(s.uid):'组内汇总'}　 ·　描述性比较</text></svg>`
+ ${Array.from({length:s.t-s.from+1},(_,j)=>j+s.from).filter(t=>t===s.t||(t-s.from)%Math.ceil((s.t-s.from+1)/15)===0).map(t=>`<text x="${x(t)}" y="${310+legendH}" text-anchor="middle">T${t}</text>`).join('')}
+ <text x="60" y="${342+legendH}" font-size="13">${e(s.name.slice(0,32))}　 ·　${s.mode==='individual'?e(s.uid):'组内汇总'}　 ·　描述性比较</text></svg>`
 }
 function compare(s){
  const base=sum(s,s.runs[0]),high=Math.max(1,...s.runs.map(r=>sum(s,r)||0))
@@ -53,7 +60,7 @@ function compare(s){
  <p>${metrics[s.metric][1]}</p><small>点击柱条核对原始记录。</small></div>`
 }
 function finding(s){
- if(s.runs.length!==3||(s.temp&&s.runs[0]?.mode!=='historical'))return ''
+ if(s.runs[0]?.mode!=='historical'||s.historicalMeta?.case_id!=='jiangxi'||s.runs.length!==3)return ''
  const counts=k=>s.runs.map(r=>series(r,s.t,k).at(-1).sum).join(' / ')
  return '截至 T'+s.t+'，无、早、晚通报组三组提及停保说法的发言分别为 '+counts('claim')+' 条，核查相关发言为 '+counts('check')+' 条。关键词可能重叠，提及不代表认同。'
 }
@@ -64,7 +71,8 @@ function overview(s){
    return `<div class="study row gap">${icon('book')}<div class="grow"><b>${e(hm.question||s.name)}</b><p>历史真实模型实验归档（${e(p.model||'')}，seed=${e(p.seed)}）· 每组 ${n} 人 · ${s.runs.length} 组配对 · 当前观察至 T${s.t}　/　${e(p.boundary_note||'')}</p></div>
    ${btn('help','溯源与边界','up','link')}</div>`
  }
- return `<div class="study row gap">${icon('book')}<div class="grow"><b>${e(r.mode==='demo'?question:s.name)}</b><p>每组 ${n} 名初始成员 · ${s.runs.length} 组 · 观察至 T${s.t}　/　单次运行的描述比较，成员之间存在互动，不推断现实因果。</p></div>
+ const headline=r.mode==='demo'?(s.cfg?.customPreview?(s.cfg.topic||s.name):question):s.name
+ return `<div class="study row gap">${icon('book')}<div class="grow"><b>${e(headline)}</b><p>每组 ${n} 名初始成员 · ${s.runs.length} 组 · 观察至 T${s.t}　/　${s.cfg?.customPreview?'本地结构预演占位记录（仅核对拓扑与分组时序，非真实 LLM 模拟结果）。':'单次运行的描述比较，成员之间存在互动，不推断现实因果。'}</p></div>
  ${btn('help','来源与局限','up','link')}</div>`
 }
 function historicalComparison(s){

@@ -46,7 +46,8 @@ export function parseScale(filename,raw){
    return item
  })
  const title=clean(data.title)||clean(data.name)||clean(data.metadata?.source_name)||filename.replace(/\.[^.]+$/,'').trim()||'自定义量表'
- return {id:'scale_'+crypto.randomUUID(),title,items}
+ const uid=typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function'?crypto.randomUUID():(Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10))
+ return {id:'scale_'+uid,title,items}
 }
 export function availableScales(proj,saved=[]){
  return [...new Map([...saved,...(proj.customScales||[])].map(sc=>[sc.id,sc])).values()]

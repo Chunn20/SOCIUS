@@ -17,6 +17,7 @@ tmp/
 /research-demo2-round3/derived/
 **/case-library/
 /docs/archive/ux-review-20261216/
+/docs/research/socius-audit-20261220/
 .DS_Store
 *.pem
 *.key

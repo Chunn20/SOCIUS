@@ -15,19 +15,67 @@ export function validate(c){
  if(!Number.isInteger(c.reach)||c.reach<1||c.reach>100||!Number.isInteger(c.degree)||c.degree<1||c.degree>5||!Number.isInteger(c.leaders)||c.leaders<0||c.leaders>c.n||!c.notice.trim()||!c.first.trim()||!c.title.trim()||c.people&&c.people.length!==c.n)throw Error('请检查人数、领袖数、关注数、送达比例和文本材料')
  return c
 }
+const customCommentPool=(topic)=>[
+ `【结构预演占位】围绕「${topic}」发表了简短看法，用于校验评论链路（非真实模型生成）。`,
+ `【结构预演占位】关注「${topic}」讨论进展，等待更多社区互动样本（非真实模型生成）。`,
+ `【结构预演占位】就「${topic}」提出补充视角，用于检查互动记录与回复层级。`,
+ `【结构预演占位】转发并记录「${topic}」相关讨论节点，仅展示结构拓扑。`
+]
+const customNoticeReplies=[
+ '【结构预演占位】已收到实验刺激/干预材料，用于校验定向投放与阅读记录。',
+ '【结构预演占位】针对投放材料产生了一条占位评论，实际语义需由 LLM 引擎运行生成。'
+]
+const customTopics=(topic)=>[
+ `【结构预演占位】社区成员围绕「${topic}」发起新讨论帖（非真实 LLM 文本）。`,
+ `【结构预演占位】围绕「${topic}」的延伸观察帖（用于验证推荐曝光与时间轴）。`,
+ `【结构预演占位】关于「${topic}」的经验分享占位帖（结构预演模式）。`
+]
+function previewArms(config){
+ const {early,late,paradigm,interventionStep}=config
+ if(!config.customPreview)return [
+  {groupId:'none',label:'无通报组',release:null},
+  {groupId:'early',label:'早通报组',release:early},
+  {groupId:'late',label:'晚通报组',release:late}
+ ]
+ if(paradigm==='exploratory')return [{groupId:'baseline',label:'基线组',release:null}]
+ if(paradigm==='single_factor')return [
+  {groupId:'control',label:'对照组',release:null},
+  {groupId:'treatment',label:'干预组',release:interventionStep||early}
+ ]
+ if(paradigm==='factorial_2x2')return [
+  {groupId:'A1_B1',label:'A1 × B1',release:null},
+  {groupId:'A1_B2',label:'A1 × B2',release:null},
+  {groupId:'A2_B1',label:'A2 × B1',release:null},
+  {groupId:'A2_B2',label:'A2 × B2',release:null}
+ ]
+ return [
+  {groupId:'none',label:'无干预对照',release:null},
+  {groupId:'early',label:`早干预组 (T${early})`,release:early},
+  {groupId:'late',label:`晚干预组 (T${late})`,release:late}
+ ]
+}
 // Deterministic illustrative records. No real profiles, source text or model calls.
 export function fixtures(config=defaults, key='case'){
  const {n,steps,early,late,seed}=validate(config)
- return [null,early,late].map((release,g)=>{
- const id=['sim3',key,n,steps,early,late,seed,['none','early','late'][g]].join('-'),frames=[],users={},posts={},commentsById={},edges=[]
+ const isCustom=Boolean(config.customPreview)
+ const topicLabel=(config.topic||config.title||'自定义议题').slice(0,28)
+ const cReplies=isCustom?customCommentPool(topicLabel):replies
+ const cResponses=isCustom?customNoticeReplies:responses
+ const cTopics=isCustom?customTopics(topicLabel):topics
+ const arms=previewArms(config)
+ const allowRelUpdates=config.enableRelationUpdates!==false
+ return arms.map(({groupId,label:armLabel,release})=>{
+ const id=['sim3',key,n,steps,early,late,seed,groupId].join('-'),frames=[],users={},posts={},commentsById={},edges=[]
  const pick=k=>uid(((k%n)+n)%n)
  for(let i=0;i<n;i++){
-   users[uid(i)]={user_id:uid(i),name:names[i]||'成员 '+(i+1),role:roles[i%8],profile:bios[i%6],demographic:{age:21+(7*i+seed)%17},short_term_memory:'',long_term_memory:''}
+   users[uid(i)]={user_id:uid(i),name:isCustom?('成员 '+String(i+1).padStart(2,'0')):(names[i]||'成员 '+(i+1)),role:isCustom?'普通成员':roles[i%8],profile:isCustom?'自定义实验结构预演成员（占位画像）':bios[i%6],demographic:{age:21+(7*i+seed)%17},short_term_memory:'',long_term_memory:''}
    Object.assign(users[uid(i)],config.people?.[i],{leader:i<config.leaders})
-   users[uid(i)].source_history=[
-     i%2?'我通常先看公开通报的时间，再回到原帖核对。':'遇到来源不清的消息时，我会先对照两个说法。',
-     i%3?'参与公共讨论前，我希望能找到原始出处。':'我常阅读社区话题，但较少立即转发。'
-   ]
+   if(!isCustom){
+     users[uid(i)].source_history=[
+       i%2?'我通常先看公开通报的时间，再回到原帖核对。':'遇到来源不清的消息时，我会先对照两个说法。',
+       i%3?'参与公共讨论前，我希望能找到原始出处。':'我常阅读社区话题，但较少立即转发。'
+     ]
+   }
    const targets=new Set()
    if(i>=config.leaders&&config.leaders)targets.add(uid(i%config.leaders))
    for(const d of [1,3,7,10,13,2,4,5,6]){
@@ -37,7 +85,7 @@ export function fixtures(config=defaults, key='case'){
    targets.forEach(x=>edges.push([uid(i),x]))
  }
  for(let step=0;step<=steps;step++){
-   const just=step===release
+   const just=release!=null&&step===release
    const f={step,posts:[],comments:[],inputs:[],exposures:[],actions:[],relations:[],messages:[],memories:[],assessments:[]}
    const add=(table,data)=>{const row={...data,step,run_id:id,record_id:step+':'+table+':'+f[table].length};f[table].push(row);return row}
    function act(i,action,target_id,created_id,text='',source_message_id=''){
@@ -49,7 +97,10 @@ export function fixtures(config=defaults, key='case'){
      posts[pid]=p
      if(step){add('posts',p);if(!official)act(i,'post','',pid,text)}
    }
-   if(step===0)(config.posts||initial).forEach((text,i)=>post('initial-'+i,i+1,text))
+   if(step===0){
+     const initPosts=config.posts?.length?config.posts:(isCustom?[config.first]:initial)
+     initPosts.forEach((text,i)=>post('initial-'+i,i+1,text))
+   }
    if(just)post('notice',0,config.notice,true)
    const read=new Set(),seen=new Map()
    if(step){
@@ -68,8 +119,8 @@ export function fixtures(config=defaults, key='case'){
        // Same eligibility rule for all conditions. The object being read changes.
        const mix=(i*17+step*23+seed+p.text.length)%101
        if(j===0||mix<13){
-         const cid='c'+step+'-'+j,pool=broadcast?responses:replies
-         const text=broadcast&&config.notice!==preset.notice?'我已看到这条说明，接下来想核对信息来源。':pool[(step+p.comment_count+seed)%pool.length]
+         const cid='c'+step+'-'+j,pool=broadcast?cResponses:cReplies
+         const text=isCustom?pool[(step+p.comment_count+seed)%pool.length]:(broadcast&&config.notice!==preset.notice?'我已看到这条说明，接下来想核对信息来源。':pool[(step+p.comment_count+seed)%pool.length])
          act(i,'comment',target,cid,text,msg)
          commentsById[cid]=add('comments',{comment_id:cid,parent_id:null,author_id:user_id,text,post_id:target,created_step:step})
          p.comment_count++
@@ -80,14 +131,16 @@ export function fixtures(config=defaults, key='case'){
      // Replies always target an earlier message delivered this step.
      if(step>1){
        const parent=commentsById[step%3===0?'r'+(step-1):'c'+(step-1)+'-0']
-       const i=(step*2+1)%n,user_id=uid(i),cid='r'+step,msg='reply'+step
-       const text=parent.post_id==='notice'&&config.notice===preset.notice?'我也会把预警和处理决定分开看。':replies[(step*5+seed)%replies.length]
-       add('inputs',{user_id,browsed:true,message:{type:'interaction',sender_id:parent.author_id,message_id:msg,comment_id:parent.comment_id,post_id:parent.post_id,text:parent.text}})
-       act(i,'reply',parent.comment_id,cid,text,msg)
-       commentsById[cid]=add('comments',{comment_id:cid,author_id:user_id,parent_id:parent.comment_id,post_id:parent.post_id,text,created_step:step})
-       posts[parent.post_id].comment_count++
+       if(parent){
+         const i=(step*2+1)%n,user_id=uid(i),cid='r'+step,msg='reply'+step
+         const text=isCustom?cReplies[(step*5+seed)%cReplies.length]:(parent.post_id==='notice'&&config.notice===preset.notice?'我也会把预警和处理决定分开看。':cReplies[(step*5+seed)%cReplies.length])
+         add('inputs',{user_id,browsed:true,message:{type:'interaction',sender_id:parent.author_id,message_id:msg,comment_id:parent.comment_id,post_id:parent.post_id,text:parent.text}})
+         act(i,'reply',parent.comment_id,cid,text,msg)
+         commentsById[cid]=add('comments',{comment_id:cid,author_id:user_id,parent_id:parent.comment_id,post_id:parent.post_id,text,created_step:step})
+         posts[parent.post_id].comment_count++
+       }
      }
-     if(step%2===0){
+     if(allowRelUpdates&&step%2===0){
        const i=(step+seed)%n,from=uid(i),to=pick(i+4)
        if(step%4===0){
          const k=edges.findIndex(pair=>pair[0]===from)
@@ -102,20 +155,20 @@ export function fixtures(config=defaults, key='case'){
      }
    }
    const author=step*3,prior=users[pick(author)].readStep
-   const text=prior!=null&&prior<step&&config.notice===preset.notice?
-     followup[(step-prior-1)%followup.length]:topics[(step-1)%topics.length]
+   const text=(!isCustom&&prior!=null&&prior<step&&config.notice===preset.notice)?
+     followup[(step-prior-1)%followup.length]:cTopics[(step-1)%cTopics.length]
    post('p'+step,author,step?text:config.first)
    for(let [i,u] of values(users).entries()){
      const user_id=u.user_id,own=f.actions.filter(a=>a.user_id===user_id)
      if(step){
-       u.short_term_memory=read.has(i)?(seen.get(i).announcement_id?'已读通报，记下「'+seen.get(i).text.slice(0,24)+'…」':'读到「'+seen.get(i).text.slice(0,20)+'…」'):'没有浏览本步推荐内容。'
+       u.short_term_memory=read.has(i)?(seen.get(i).announcement_id?'已读干预材料，记下「'+seen.get(i).text.slice(0,24)+'…」':'读到「'+seen.get(i).text.slice(0,20)+'…」'):'没有浏览本步推荐内容。'
        add('memories',{user_id,kind:'short',memory:u.short_term_memory})
        if(step%3===0){
-         u.long_term_memory=own.some(a=>a.action==='comment')?'多次接触讨论后，开始更留意信息的出处和表述。':'保留对讨论内容的疑问，继续核对已有信息。'
+         u.long_term_memory=isCustom?'结构预演占位反思（实际长期记忆反思需由 LLM 引擎运行生成）。':(own.some(a=>a.action==='comment')?'多次接触讨论后，开始更留意信息的出处和表述。':'保留对讨论内容的疑问，继续核对已有信息。')
          add('memories',{user_id,kind:'long',memory:u.long_term_memory})
        }
      }
-     if([0,early-1,early,late-1,late,steps-1,steps].includes(step)){
+     if(!isCustom&&[0,early-1,early,late-1,late,steps-1,steps].includes(step)){
        // An illustrative item with no treatment bonus or target effect size.
        const score=1+(i*17+seed+step*11+(u.short_term_memory.length*(i+1)))%5
        add('assessments',{item_name:item,user_id,score,model:'规则合成示例'})
@@ -127,7 +180,7 @@ export function fixtures(config=defaults, key='case'){
    f.posts=structuredClone(f.posts)
    frames.push(f)
  }
- return {id,mode:'demo',status:'completed',groupId:['none','early','late'][g],config:{n_users:n,n_steps:steps,seed,announcement_schedule:release?[{step:release}]:[]},frames,release}
+ return {id,mode:'demo',status:'completed',groupId,label:armLabel,config:{n_users:n,n_steps:steps,seed,announcement_schedule:release?[{step:release}]:[]},frames,release}
  })
 }
 export const exposures=f=>f.exposures.filter(x=>x.exposed===true)

@@ -102,9 +102,54 @@ export function mountBrand(){
    }
  }
 
+function renderStaticFallback(container){
+ container.classList.add('fallbackBg')
+ container.innerHTML=`<svg class="fallbackScene" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+   <radialGradient id="sbGlow" cx="68%" cy="48%" r="48%">
+    <stop offset="0%" stop-color="#8DABFF" stop-opacity=".22"/>
+    <stop offset="55%" stop-color="#B6A1E9" stop-opacity=".08"/>
+    <stop offset="100%" stop-color="#0E0E10" stop-opacity="0"/>
+   </radialGradient>
+   <pattern id="sbGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+    <path d="M 48 0 L 0 0 0 48" fill="none" stroke="rgba(245,245,247,.04)" stroke-width="1"/>
+   </pattern>
+  </defs>
+  <rect width="1200" height="760" fill="#0E0E10"/>
+  <rect width="1200" height="760" fill="url(#sbGrid)"/>
+  <rect width="1200" height="760" fill="url(#sbGlow)"/>
+  <g transform="translate(820,380)">
+   <ellipse cx="0" cy="0" rx="255" ry="150" fill="none" stroke="rgba(141,171,255,.18)" stroke-dasharray="4 6"/>
+   <ellipse cx="0" cy="0" rx="165" ry="96" fill="rgba(36,38,48,.55)" stroke="rgba(141,171,255,.32)"/>
+   <ellipse cx="0" cy="0" rx="76" ry="44" fill="rgba(141,171,255,.10)" stroke="rgba(255,225,168,.42)"/>
+   <g stroke="rgba(141,171,255,.34)" stroke-width="1.2">
+    <line x1="-185" y1="-92" x2="0" y2="0"/><line x1="185" y1="-92" x2="0" y2="0"/>
+    <line x1="-185" y1="92" x2="0" y2="0"/><line x1="185" y1="92" x2="0" y2="0"/>
+    <line x1="-185" y1="-92" x2="185" y2="-92" stroke-opacity=".2"/>
+    <line x1="-185" y1="92" x2="185" y2="92" stroke-opacity=".2"/>
+   </g>
+   <g>
+    <circle cx="0" cy="0" r="10" fill="#FFE1A8"/><circle cx="-185" cy="-92" r="8" fill="#8DABFF"/>
+    <circle cx="185" cy="-92" r="8" fill="#B6A1E9"/><circle cx="-185" cy="92" r="8" fill="#76D6B8"/>
+    <circle cx="185" cy="92" r="8" fill="#F28B74"/>
+    <circle cx="-86" cy="-42" r="5" fill="#F6D479"/><circle cx="94" cy="-34" r="5" fill="#76D6B8"/>
+    <circle cx="-64" cy="54" r="5" fill="#EA9AB2"/><circle cx="78" cy="48" r="5" fill="#8DABFF"/>
+    <circle cx="-132" cy="8" r="4.5" fill="#F4A973"/><circle cx="136" cy="12" r="4.5" fill="#B6A1E9"/>
+   </g>
+   <g fill="#9AA6C4" font-family="ui-monospace,Menlo,sans-serif" font-size="11" text-anchor="middle">
+    <text x="0" y="28">公共信息广场</text>
+    <text x="-185" y="-110">数字人口街区</text>
+    <text x="185" y="-110">算法分发中枢</text>
+    <text x="-185" y="118">社区公共客厅</text>
+    <text x="185" y="118">协同观测亭</text>
+   </g>
+  </g>
+ </svg><div class="fallbackTag">静态概念视图 · WebGL 不可用时自动降级</div>`
+}
+
  createSandbox3D(container,{
    onFallback(){
-     container.classList.add('fallbackBg')
+     renderStaticFallback(container)
    }
  }).then(ctrl=>{
    if(!document.getElementById('sandbox3d')){ctrl?.dispose();return}

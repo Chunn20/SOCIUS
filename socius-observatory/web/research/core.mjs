@@ -5,7 +5,7 @@ export const palette=['#4B6B94','#2E8B78','#C26D32','#7E57B5']
 export const light=['#8FB8E8','#6ED6BE','#F2AE72','#C4A3EE']
 export const origins={demo:'结构预演草稿',historical:'历史真实实验',remote:'后端记录',imported:'目录导入记录'}
 export const nav=[['home','研究工作台','grid'],['samples','数字人口样本库','data'],['design','实验设计','design'],['studio','模拟控制室','studio'],['analysis','实验分析','chart']]
-export function group(r){return groups[['none','early','late'].indexOf(r.groupId)]||r.label||r.id}
+export function group(r){return r.label||groups[['none','early','late'].indexOf(r.groupId)]||r.id}
 export const T=t=>'T'+t
 export const frame=(s,i=s.group,t=s.t)=>at(s.runs[i],t)
 export const max=s=>Math.max(0,...s.runs.map(r=>r.frames.length-1))
@@ -31,6 +31,9 @@ export function person(f,id){
 export function primaryScale(s){
  if(s?.historicalMeta?.case_id==='employment'){
   return {hint:'ANX01',short:'求职焦虑 (ANX01)',low:'1分 低焦虑',high:'5分 高焦虑',title:'ANX01：想到自己目前的求职进展，我会感到紧张或焦虑（1–5分，面向 12 名目标求职青年施测）'}
+ }
+ if(s?.runs?.[0]?.mode==='demo'&&s?.cfg?.customPreview){
+  return {hint:'结构预演',short:'结构预演（不生成量表得分）',low:'—',high:'—',title:'本地结构预演仅用于核对分组、拓扑与时序，不生成模拟量表得分'}
  }
  return {hint:'EVID',short:'来源引用 (EVID)',low:'1分 无来源',high:'5分 明确出处',title:'EVID（来源引用程度）：已执行发言中引用可追溯信息来源的程度（1分=无来源，5分=明确引用可追溯来源并说明边界）'}
 }
