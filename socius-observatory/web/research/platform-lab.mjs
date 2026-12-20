@@ -428,12 +428,37 @@ export function renderPlatformLab(s,proj){
      </div>
     </section>
 
-    <!-- TIER 2: Simulation Mechanics (Reasonable defaults + 3-question help) -->
-    <section class="plCard">
+    <!-- SCENARIO-SPECIFIC: Controlled Interaction Rules (when scenario === 'interaction') -->
+    ${proj.scenario==='interaction'?`<section class="plCard">
      <div class="spread plCardHead">
       <div>
-       <h3>三、模拟机制（已设合理默认值）</h3>
-       <small>决定信息如何分发、成员如何建立关系以及记忆如何更新</small>
+       <h3>三、受控互动对象与沟通规则</h3>
+       <small>针对「受控社会互动」场景设定交流对象角色、小组规模与反馈规则</small>
+      </div>
+     </div>
+     <div class="plFields3">
+      <label>互动对象角色
+       <input type="text" data-int-cfg="partnerRole" value="${e(proj.interactionConfig?.partnerRole||'同伴支持者')}" placeholder="例如：同伴支持者 / AI 辅导员 / 反对意见者">
+      </label>
+      <label>单组互动人数
+       <input type="number" min="2" max="12" data-int-cfg="groupSize" value="${e(proj.interactionConfig?.groupSize||2)}">
+      </label>
+      <label>计划交流轮次
+       <input type="number" min="1" max="20" data-int-cfg="turns" value="${e(proj.interactionConfig?.turns||6)}">
+      </label>
+     </div>
+     <label style="margin-top:8px">沟通规则与反馈说明
+      <textarea data-int-cfg="rules" rows="2" placeholder="描述允许的回复方式、支持策略或互动约束…">${e(proj.interactionConfig?.rules||'')}</textarea>
+     </label>
+    </section>`:''}
+
+    <!-- TIER 2: Simulation Mechanics (Scenario-adaptive) -->
+    ${proj.scenario==='individual'?`<details class="advSettings" style="margin-top:4px"><summary>社交网络、推荐算法与多轮记忆（独立刺激场景默认跳过 · 如需开启可展开）</summary>`:''}
+    <section class="plCard" ${proj.scenario==='individual'?'style="margin-top:10px"':''}>
+     <div class="spread plCardHead">
+      <div>
+       <h3>${proj.scenario==='interaction'?'四':'三'}、信息分发与模拟机制（已设合理默认值）</h3>
+       <small>${proj.scenario==='sequential'?'聚焦信息流排序与浏览呈现；复杂社交网络可在高级项按需调整':'决定信息如何分发、成员如何建立关系以及记忆如何更新'}</small>
       </div>
      </div>
 
@@ -489,6 +514,7 @@ export function renderPlatformLab(s,proj){
       </div>
      </details>
     </section>
+    ${proj.scenario==='individual'?'</details>':''}
 
    </div>
 

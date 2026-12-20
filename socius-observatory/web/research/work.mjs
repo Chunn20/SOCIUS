@@ -9,16 +9,20 @@ import {
  normalizeProject,getMeasurementSteps,estimateProjectResources,
  auditExperimentDesign,compilePythonConfig,buildResearchProtocolMd,provBadge
 } from './projects.mjs'
+import {
+ SCENARIOS,RESEARCH_PURPOSES,FLOW_STAGE_LIBRARY,ALLOCATION_MODES,CONDITION_MODES,
+ getScenarioMeta,scenarioVisualSvg
+} from './scenarios.mjs'
 
 export {compilePythonConfig as buildProtocolJson, buildResearchProtocolMd as buildProtocolMd}
 
 export const STAGES=[
- ['研究定位与类型','pilot'],
- ['参与人群与样本','person'],
- ['数字平台环境','feed'],
- ['流程与干预安排','flag'],
- ['观察指标与量表','chart'],
- ['方案核对与导出','check']
+ ['研究构想与实验场景','pilot'],
+ ['研究对象与样本','person'],
+ ['实验环境与互动机制','feed'],
+ ['实验条件与流程','flag'],
+ ['观察指标与测量','chart'],
+ ['方案审阅与运行','check']
 ]
 
 // Bespoke dark 3D architectural miniature cover artworks for Empirical Case Templates
@@ -122,7 +126,8 @@ function home(s){
    ${projects.length?`<div class="projGrid">
     ${projects.map(rawP=>{
      const p=normalizeProject(rawP)
-     const pMeta=PARADIGMS.find(x=>x.id===p.paradigm)||PARADIGMS[1]
+     const scMeta=getScenarioMeta(p.scenario)
+     const activeCondN=(p.conditions||[]).filter(c=>c.enabled!==false).length||1
      const audit=auditExperimentDesign(p,s.samplePools)
      const statusLabel=p.status==='previewed'?'已生成本地结构预演':audit.ready?'方案就绪 · 可预演或导出':'草稿完善中'
      const statusCls=p.status==='previewed'?'previewed':audit.ready?'ready':'draft'
@@ -130,17 +135,17 @@ function home(s){
      return `<article class="projCard ${s.activeProjectId===p.id?'activeProj':''}">
       <div class="spread projCardTop">
        <div class="row">
-        <span class="gateTag ${p.paradigm==='factorial_2x2'?'violet':''}">${e(pMeta.name)}</span>
+        <span class="gateTag ${p.scenario==='interaction'?'violet':''}">${e(scMeta.name)}</span>
         ${p.templateOrigin?`<span class="tplBadge">源自${p.templateOrigin==='employment'?'青年就业':'江西通报'}模板</span>`:''}
        </div>
        <span class="projStatus ${statusCls}">${dot('inherit')}${statusLabel}</span>
       </div>
       <h3>${e(p.title)}</h3>
-      <p class="projTopic">${e(p.topic||p.question||'尚未填写具体研究议题，点击「继续设计」与协同助手一起完善实验方案。')}</p>
+      <p class="projTopic">${e(p.researchIdea||p.topic||p.question||'尚未填写具体研究构想，点击「继续设计」选择实验场景或与助手讨论方案。')}</p>
       <div class="projFacts">
        <span><b>人群</b> ${e(cohortLabel.slice(0,18))} · ${p.n_users} 人</span>
-       <span><b>分组</b> ${e(pMeta.armsLabel)}</span>
-       <span><b>时序</b> T0–T${p.n_steps}</span>
+       <span><b>条件</b> 共 ${activeCondN} 组</span>
+       <span><b>时序</b> ${p.scenario==='individual'?'单次刺激':'T0–T'+p.n_steps}</span>
       </div>
       ${audit.pendingFields.length?`<div class="pendingNotice">${audit.pendingFields.length} 项助手配置建议待研究者确认</div>`:''}
       <div class="spread projCardFoot">
@@ -395,33 +400,136 @@ function renderStageContent(s,proj){
  const st=s.section||0
  const scales=s.scalesCatalog||[]
 
- // STAGE 1: 研究定位与实验类型（允许直接开始配置，不强制填写研究问题与假设）
+ // STAGE 1: 研究构想与实验场景（自然语言构想 + 四类动态可视化场景 + 自定义实验流程）
  if(st===0){
-  return `<div class="stageIntro">选择最接近您研究设想的实验类型。研究议题、问题与假设均为选填，如果您已有明确配置方案，可以直接选定类型进入下一步。</div>
-
-  <div class="fieldLabelRow"><span>实验类型</span>${provBadge(proj,'paradigm')}</div>
-  <div class="paradigmGrid">
-   ${PARADIGMS.map(pm=>`<button type="button" class="paradigmCard ${proj.paradigm===pm.id?'on':''}" data-do="setParadigm:${pm.id}">
-    <div class="spread"><b>${e(pm.name)}</b><span class="mono">${e(pm.armsLabel)}</span></div>
-    <p>${e(pm.desc)}</p>
-   </button>`).join('')}
-  </div>
-
-  <label>研究主题或讨论场景（选填） ${provBadge(proj,'topic')}
-   <input data-proj="topic" value="${e(proj.topic)}" maxlength="120" placeholder="例如：点赞数量可见性对未经证实信息转发意愿的影响、青年求职焦虑与社区支持…">
-  </label>
-
-  <details class="advSettings" ${(proj.question||proj.hypothesis)?'open':''}>
-   <summary>补充研究问题与工作假设（选填）</summary>
-   <div style="margin-top:12px">
-    <label>研究问题 ${provBadge(proj,'question')}
-     <textarea data-proj="question" rows="2" maxlength="360" placeholder="选填：记录您希望解答的核心问题…">${e(proj.question)}</textarea>
-    </label>
-    <label>工作假设 ${provBadge(proj,'hypothesis')}
-     <textarea data-proj="hypothesis" rows="2" maxlength="360" placeholder="选填：记录您的理论预期…">${e(proj.hypothesis)}</textarea>
-    </label>
+  const activeSc=getScenarioMeta(proj.scenario)
+  const flow=proj.customFlow?.length?proj.customFlow:activeSc.defaultFlow
+  const purpose=proj.researchPurpose||''
+  return `
+  <section class="ideaBand">
+   <div class="spread wrap" style="gap:8px;margin-bottom:8px">
+    <div>
+     <label class="ideaLabel" for="ideaTextarea">一、研究构想（选填 · 支持自然语言直接描述）</label>
+    </div>
+    <div class="row wrap" style="gap:6px">
+     <button type="button" class="btn" data-do="ideaToCoach">${icon('ai')}让协同助手据此推荐场景与条件</button>
+     ${btn('intake:posts','导入已有方案','upload','quiet')}
+    </div>
    </div>
-  </details>`
+   <textarea id="ideaTextarea" class="ideaInput" data-proj="researchIdea" rows="2" maxlength="480" placeholder="例如：“我想了解社交媒体上显示点赞数量是否会影响用户对未经证实信息的转发意愿”或“我想比较不同标签对新闻可信度判断的影响”。已有明确设计也可跳过此处，直接选择下方实验场景。">${e(proj.researchIdea||proj.topic||'')}</textarea>
+
+   <div class="ideaMetaRow spread wrap">
+    <div class="row wrap" style="gap:6px;align-items:center">
+     <span class="ideaMicroLbl">研究目的（选填）：</span>
+     ${RESEARCH_PURPOSES.map(rp=>`<button type="button" class="purposeChip ${purpose===rp.id?'on':''}" data-do="setPurpose:${rp.id}" title="${e(rp.hint)}">${e(rp.label)}</button>`).join('')}
+    </div>
+    <div class="row wrap" style="gap:6px;align-items:center">
+     <span class="ideaMicroLbl">快速起点：</span>
+     <button type="button" class="link" data-do="quickPreset:news_credibility">新闻可信度</button>
+     <button type="button" class="link" data-do="quickPreset:likes_visibility">点赞可见性</button>
+     <button type="button" class="link" data-do="cloneCase:employment">青年就业 2×2</button>
+     <button type="button" class="link" data-do="cloneCase:jiangxi">江西通报时机</button>
+    </div>
+   </div>
+
+   <details class="advSettings ideaTheoryDetails" ${(proj.question||proj.hypothesis||proj.theoryBasis)?'open':''}>
+    <summary>补充研究问题、理论依据与工作假设（均选填，不阻塞配置）</summary>
+    <div class="fields" style="margin-top:10px;grid-template-columns:1fr 1fr">
+     <label>研究问题 ${provBadge(proj,'question')}
+      <textarea data-proj="question" rows="2" maxlength="360" placeholder="选填：希望回答的核心科学问题…">${e(proj.question)}</textarea>
+     </label>
+     <label>工作假设与理论依据 ${provBadge(proj,'hypothesis')}
+      <textarea data-proj="hypothesis" rows="2" maxlength="360" placeholder="选填：理论预期或参考框架…">${e(proj.hypothesis||proj.theoryBasis||'')}</textarea>
+     </label>
+    </div>
+   </details>
+  </section>
+
+  <section class="scenarioStudio">
+   <div class="spread wrap" style="gap:8px;margin-bottom:10px">
+    <div>
+     <div class="fieldLabelRow" style="margin:0"><span>二、选择实验场景</span>${provBadge(proj,'scenario')}</div>
+     <small class="muted">决定参与者将在怎样的媒介环境中完成任务；悬停可观察机制示意，后续步骤将据此自动精简无关配置。</small>
+    </div>
+    <button type="button" class="btn ${proj.useCustomFlow?'primary':''}" data-do="toggleCustomFlow">${icon('layers')}${proj.useCustomFlow?'收起自定义流程编排':'自定义实验流程'}</button>
+   </div>
+
+   <div class="scStrip" role="radiogroup" aria-label="四类实验场景模板">
+    ${SCENARIOS.map(sc=>{
+     const isOn=proj.scenario===sc.id
+     return `<button type="button" class="scTile ${isOn?'on':''}" data-do="setScenario:${sc.id}" role="radio" aria-checked="${isOn}">
+      <div class="scVisualWrap">${scenarioVisualSvg(sc.id)}</div>
+      <div class="scTileBody">
+       <div class="spread">
+        <span class="scTitleRow"><em class="scCode mono">${sc.code}</em><b>${e(sc.name)}</b></span>
+        ${isOn?`<span class="scSelectedDot" aria-label="当前已选">${icon('check')}</span>`:''}
+       </div>
+       <small class="scEn">${e(sc.en)}</small>
+       <p class="scTagline">${e(sc.tagline)}</p>
+      </div>
+     </button>`
+    }).join('')}
+   </div>
+
+   <!-- Live Inspector for Selected Scenario + Dynamic Flow Blueprint -->
+   <div class="scDetailPanel">
+    <div class="scDetailTop spread wrap">
+     <div>
+      <div class="row wrap" style="gap:8px;align-items:center">
+       <b class="scDetailTitle">${e(activeSc.name)}</b>
+       <span class="scCapPill ${activeSc.capabilityTier}">${e(activeSc.capabilityLabel)}</span>
+      </div>
+      <div class="scTypicalRow">
+       <span class="ideaMicroLbl">典型研究（点击可填入构想）：</span>
+       ${activeSc.typicalStudies.map(stItem=>`<button type="button" class="scStudyBtn" data-do="fillStudyIdea:${encodeURIComponent(stItem)}">${e(stItem)}</button>`).join('')}
+      </div>
+     </div>
+    </div>
+
+    <div class="scModuleMatrix">
+     <div class="scModCol">
+      <span class="scModHead">本场景默认启用</span>
+      <div class="scModList">${activeSc.activeModules.map(m=>`<span class="scModChip on">${icon('check')}${e(m)}</span>`).join('')}</div>
+     </div>
+     ${activeSc.skippedModules.length?`<div class="scModCol">
+      <span class="scModHead">默认折叠 / 跳过（减少无关干扰）</span>
+      <div class="scModList">${activeSc.skippedModules.map(m=>`<span class="scModChip off">${e(m)}</span>`).join('')}</div>
+     </div>`:`<div class="scModCol">
+      <span class="scModHead">完整模拟范围</span>
+      <div class="scModList"><span class="scModChip on">保留全部网络、推荐、记忆与演化配置</span></div>
+     </div>`}
+    </div>
+
+    <!-- Dynamic Experimental Flow Pipeline (supports Custom Flow editing) -->
+    <div class="scFlowBox">
+     <div class="spread wrap" style="gap:6px;margin-bottom:8px">
+      <div class="row" style="gap:8px">
+       <b style="font-size:12.5px">实验流程蓝图</b>
+       <small class="muted">${proj.useCustomFlow?'自定义编排模式（可自由增删或调整环节顺序，支持配置保存与预览）':'已按所选场景自动生成，点击右上角可自由组合环节'}</small>
+      </div>
+      ${proj.useCustomFlow?`<button type="button" class="link" data-do="resetFlow">恢复场景默认流程</button>`:''}
+     </div>
+     <div class="scFlowTrack">
+      ${flow.map((node,idx)=>`<div class="scFlowNode">
+       <div class="scFlowNodeTop">
+        <span class="mono scFlowIdx">${idx+1}</span>
+        <b>${e(node.label)}</b>
+        ${proj.useCustomFlow?`<span class="scFlowOps">
+         ${idx>0?`<button type="button" data-do="flowMove:${idx}:-1" title="前移">←</button>`:''}
+         ${idx<flow.length-1?`<button type="button" data-do="flowMove:${idx}:1" title="后移">→</button>`:''}
+         ${flow.length>1?`<button type="button" data-do="flowDel:${idx}" title="移除">×</button>`:''}
+        </span>`:''}
+       </div>
+       <small>${e(node.detail||'')}</small>
+      </div>${idx<flow.length-1?'<span class="scFlowArrow" aria-hidden="true">→</span>':''}`).join('')}
+     </div>
+     ${proj.useCustomFlow?`<div class="scFlowAddBar">
+      <span class="ideaMicroLbl">添加环节：</span>
+      ${FLOW_STAGE_LIBRARY.map(item=>`<button type="button" class="scAddStageBtn" data-do="flowAdd:${item.type}">+ ${e(item.label)}</button>`).join('')}
+     </div>`:''}
+    </div>
+   </div>
+  </section>`
  }
 
  // STAGE 2: 研究对象、样本来源与分组
@@ -464,9 +572,11 @@ function renderStageContent(s,proj){
    <label>模拟群体规模（人） ${provBadge(proj,'n_users')}
     <input type="number" data-proj="n_users" min="8" max="${proj.cohortSource==='pool_jiangxi'?50:100}" value="${e(proj.n_users)}">
    </label>
-   <label>初始意见领袖人数 ${provBadge(proj,'n_influencers')}
+   ${proj.scenario==='individual'?`<label>参与者关系结构
+    <input value="独立暴露（成员间不建立社交关系）" disabled>
+   </label>`:`<label>初始意见领袖人数 ${provBadge(proj,'n_influencers')}
     <input type="number" data-proj="n_influencers" min="0" max="20" value="${e(proj.n_influencers)}">
-   </label>
+   </label>`}
    <label>测评覆盖范围 ${provBadge(proj,'assessment_target_only')}
     <select data-proj="assessment_target_only">
      <option value="false" ${!proj.assessment_target_only?'selected':''}>全员施测</option>
@@ -490,49 +600,129 @@ function renderStageContent(s,proj){
   return html
  }
 
- // STAGE 4: 流程与干预安排（严格按实验类型适配，不强套三组通报）
+ // STAGE 4: 实验条件与流程（完全解耦：条件分组结构 + 任意多因素/多条件矩阵 + 分配方式 + 时间结构）
  if(st===3){
-  const pMeta=PARADIGMS.find(x=>x.id===proj.paradigm)||PARADIGMS[0]
-  return `<div class="stageIntro">设置「<b>${e(pMeta.name)}</b>」的模拟互动轮次、干预节奏与阅读方式。社区初始帖子与界面线索均与第 3 步「数字平台环境」实时同步。</div>
+  const sc=getScenarioMeta(proj.scenario)
+  const cMode=proj.conditionMode||'single_factor'
+  const aMode=proj.allocationMode||'parallel_twin'
+  const factors=proj.factors||[]
+  const conditions=proj.conditions||[]
+  const activeCount=conditions.filter(c=>c.enabled!==false).length
+  const temporal=proj.temporal||{exposureType:sc.id==='individual'?'single':'multi_round',hasBaseline:true,hasImmediate:true,hasDelayed:false,repeatedMeasure:true}
 
-  <div class="fields guidedRow">
-   <div class="guidedField"><div class="guidedTitle"><label for="totalSteps">模拟互动轮次</label>${helpButton('steps')}${provBadge(proj,'n_steps')}</div>
-    <input id="totalSteps" title="取值范围 4–24 轮" type="number" data-proj="n_steps" min="4" max="24" value="${e(proj.n_steps)}">
+  return `<div class="stageIntro">当前场景为「<b>${e(sc.name)}</b>」。在此独立定义实验条件分组、参与者分配方式与时间结构；不再受限于固定 2 组、3 组或 2×2 模板。</div>
+
+  <!-- 1. Condition Structure -->
+  <section class="condSection">
+   <div class="spread wrap" style="gap:8px;margin-bottom:8px">
+    <div class="fieldLabelRow" style="margin:0"><span>一、实验条件与分组结构</span>${provBadge(proj,'conditionMode')}</div>
+    <span class="pill">当前启用 <b>${activeCount}</b> / ${conditions.length} 个条件</span>
    </div>
-   ${proj.paradigm==='platform_cue'?`
-   <label>本次操纵的平台变量
-    <input value="点赞数量可见性（显示 vs 隐藏 · 后端已打通）" disabled>
-   </label>
-   <label>保持一致的控制条件
-    <input value="人口、帖子、推荐排序与社交关系完全一致" disabled>
-   </label>`:proj.paradigm==='single_factor'?`
-   <label>干预投放轮次 ${provBadge(proj,'intervention_step')}
-    <input type="number" data-proj="intervention_step" min="1" max="${proj.n_steps}" value="${e(proj.intervention_step)}">
-   </label>
-   <div class="guidedField"><div class="guidedTitle"><label for="reqReadSel">干预信息阅读方式</label>${helpButton('require_read')}${provBadge(proj,'require_read')}</div>
-    <select id="reqReadSel" data-proj="require_read">
-     <option value="false" ${!proj.require_read?'selected':''}>允许自主选择是否浏览</option>
-     <option value="true" ${proj.require_read?'selected':''}>要求全员阅读（不要求认同）</option>
-    </select>
-   </div>`:proj.paradigm==='timing_3arm'?`
-   <label>早干预投放轮次 ${provBadge(proj,'early_step')}
-    <input type="number" data-proj="early_step" min="1" max="${proj.n_steps-1}" value="${e(proj.early_step)}">
-   </label>
-   <label>晚干预投放轮次 ${provBadge(proj,'late_step')}
-    <input type="number" data-proj="late_step" min="2" max="${proj.n_steps}" value="${e(proj.late_step)}">
-   </label>`:proj.paradigm==='factorial_2x2'?`
-   <label>每组定向干预帖数<input type="number" data-proj="intervention_post_count" min="1" max="20" value="${e(proj.intervention_post_count)}"></label>
-   <label>实验分组结构<input value="2 × 2 交叉四组（见下方矩阵）" disabled></label>`:`
-   <label style="grid-column:span 2">外部干预设置<input value="不设额外干预，观察社区自然演化" disabled></label>`}
-  </div>
-  ${helpNote('steps')}${proj.paradigm==='single_factor'?helpNote('require_read'):''}
+   <div class="condModeStrip">
+    ${CONDITION_MODES.map(cm=>`<button type="button" class="condModeBtn ${cMode===cm.id?'on':''}" data-do="setCondMode:${cm.id}">
+     <b>${e(cm.label)}</b><small>${e(cm.desc)}</small>
+    </button>`).join('')}
+   </div>
+
+   ${(cMode==='single_factor'||cMode==='factorial')?`
+   <div class="factorBuilder">
+    <div class="spread wrap" style="margin-bottom:8px">
+     <b style="font-size:13px">${cMode==='factorial'?'定义交叉因素与水平（支持 3×2、2×2×2 等任意组合）':'定义自变量与多水平（支持自由增减水平数）'}</b>
+     ${cMode==='factorial'?`<button type="button" class="btn" data-do="addFactor">${icon('plus')}新增因素</button>`:''}
+    </div>
+    <div class="factorList">
+     ${factors.map((fac,fi)=>`<div class="factorCard">
+      <div class="spread wrap" style="gap:8px;margin-bottom:8px">
+       <label style="flex:1;min-width:180px;margin:0">因素 ${fi+1} 名称
+        <input data-fac-name="${fi}" value="${e(fac.name)}" placeholder="例如：推荐方式 / 点赞可见性 / 信息来源">
+       </label>
+       <div class="row" style="gap:6px;margin-top:16px">
+        <button type="button" class="btn" data-do="addLevel:${fi}">+ 添加水平</button>
+        ${factors.length>1?`<button type="button" class="quiet" data-do="delFactor:${fi}">删除因素</button>`:''}
+       </div>
+      </div>
+      <div class="levelChips">
+       ${(fac.levels||[]).map((lv,li)=>`<div class="levelChip">
+        <input data-fac-level="${fi}:${li}" value="${e(lv)}" aria-label="因素 ${fi+1} 水平 ${li+1}">
+        ${(fac.levels||[]).length>2?`<button type="button" data-do="delLevel:${fi}:${li}" title="移除该水平">×</button>`:''}
+       </div>`).join('')}
+      </div>
+     </div>`).join('')}
+    </div>
+   </div>`:''}
+
+   <!-- Generated or Custom Conditions Matrix Table -->
+   <div class="condMatrixBox">
+    <div class="spread wrap" style="margin-bottom:8px">
+     <b style="font-size:13px">实验条件矩阵（可勾选部分条件构成非完全交叉，或直接编辑各组刺激说明）</b>
+     <div class="row" style="gap:6px">
+      ${cMode==='custom'?`<button type="button" class="btn primary" data-do="addCustomCond">${icon('plus')}新增实验条件</button>`:`<button type="button" class="btn" data-do="addCustomCond">${icon('plus')}追加自定义条件</button>`}
+     </div>
+    </div>
+    <div class="tableScroll">
+     <table class="condTable">
+      <thead><tr><th style="width:44px">启用</th><th style="width:24%">条件名称</th><th style="width:14%">介入轮次</th><th>该条件刺激 / 操纵说明</th><th style="width:52px">操作</th></tr></thead>
+      <tbody>
+       ${conditions.map((c,ci)=>`<tr class="${c.enabled===false?'condDisabled':''}">
+        <td><input type="checkbox" data-cond-toggle="${ci}" ${c.enabled!==false?'checked':''} aria-label="启用条件 ${e(c.label)}"></td>
+        <td><input data-cond-label="${ci}" value="${e(c.label)}" class="condInlineInput"></td>
+        <td><input type="number" data-cond-step="${ci}" value="${c.injectStep??''}" min="0" max="${proj.n_steps||24}" placeholder="全程/无" class="condInlineInput mono"></td>
+        <td><input data-cond-stim="${ci}" value="${e(c.stimulus||'')}" placeholder="描述该条件的材料、标签或干预安排…" class="condInlineInput"></td>
+        <td>${conditions.length>1?`<button type="button" class="quiet" data-do="delCond:${ci}" title="删除条件">删</button>`:'—'}</td>
+       </tr>`).join('')}
+      </tbody>
+     </table>
+    </div>
+   </div>
+  </section>
+
+  <!-- 2. Participant Allocation Mode -->
+  <section class="condSection">
+   <div class="fieldLabelRow"><span>二、参与者分配与重复方式</span>${provBadge(proj,'allocationMode')}</div>
+   <div class="allocGrid">
+    ${ALLOCATION_MODES.map(am=>`<button type="button" class="allocCard ${aMode===am.id?'on':''}" data-do="setAllocMode:${am.id}">
+     <div class="spread"><b>${e(am.label)}</b><span class="allocTag">${e(am.badge)}</span></div>
+     <small>${e(am.desc)}</small>
+    </button>`).join('')}
+   </div>
+  </section>
+
+  <!-- 3. Temporal Structure -->
+  <section class="condSection">
+   <div class="fieldLabelRow"><span>三、时间结构与接触节奏</span></div>
+   <div class="fields guidedRow">
+    <label>接触形式
+     <select data-temporal="exposureType">
+      <option value="single" ${temporal.exposureType==='single'?'selected':''}>单次独立刺激（无多轮演化）</option>
+      <option value="multi_round" ${temporal.exposureType!=='single'?'selected':''}>多轮连续接触 / 互动</option>
+     </select>
+    </label>
+    ${temporal.exposureType==='single'?`<label>接触轮次<input value="单次暴露（T0 基线 → 刺激 → 即时测量）" disabled></label>`:`
+    <div class="guidedField"><div class="guidedTitle"><label for="totalSteps">模拟互动轮次</label>${helpButton('steps')}${provBadge(proj,'n_steps')}</div>
+     <input id="totalSteps" title="取值范围 4–24 轮" type="number" data-proj="n_steps" min="4" max="24" value="${e(proj.n_steps)}">
+    </div>`}
+    <div class="guidedField"><div class="guidedTitle"><label for="reqReadSel">干预信息阅读方式</label>${helpButton('require_read')}${provBadge(proj,'require_read')}</div>
+     <select id="reqReadSel" data-proj="require_read">
+      <option value="false" ${!proj.require_read?'selected':''}>允许自主选择是否浏览</option>
+      <option value="true" ${proj.require_read?'selected':''}>要求全员阅读（不要求认同）</option>
+     </select>
+    </div>
+   </div>
+   ${helpNote('steps')}${helpNote('require_read')}
+   <div class="temporalChecks row wrap" style="gap:14px;margin-top:8px">
+    <label class="row" style="gap:6px;cursor:pointer;margin:0"><input type="checkbox" data-temporal-chk="hasBaseline" ${temporal.hasBaseline!==false?'checked':''}>基线测量（刺激前）</label>
+    <label class="row" style="gap:6px;cursor:pointer;margin:0"><input type="checkbox" data-temporal-chk="hasImmediate" ${temporal.hasImmediate?'checked':''}>即时测量（接触后）</label>
+    <label class="row" style="gap:6px;cursor:pointer;margin:0"><input type="checkbox" data-temporal-chk="hasDelayed" ${temporal.hasDelayed?'checked':''}>延迟追踪测量</label>
+    <label class="row" style="gap:6px;cursor:pointer;margin:0"><input type="checkbox" data-temporal-chk="repeatedMeasure" ${temporal.repeatedMeasure!==false?'checked':''}>周期重复测量</label>
+   </div>
+  </section>
 
   ${proj.paradigm==='platform_cue'?`
-  <div class="cssNote">
+  <div class="cssNote" style="margin-top:12px">
    <div class="spread wrap">
     <div>
-     <b>对照组 vs 实验组：点赞数量可见性</b>
-     <p style="margin:4px 0 0">对照组向参与者显示点赞数量，实验组在界面与智能体决策输入中均隐藏点赞数量，其余帖子、人群与推荐算法保持完全一致。</p>
+     <b>点赞数量可见性对照已接入模拟引擎</b>
+     <p style="margin:4px 0 0">您可在第 3 步随时对照「显示 vs 隐藏点赞数量」双组界面与智能体实际输入。</p>
     </div>
     <div class="row" style="gap:6px">
      ${btn('jumpCompare','查看双组对照预览','compare','btn')}
@@ -541,46 +731,17 @@ function renderStageContent(s,proj){
    </div>
   </div>`:''}
 
-  ${proj.paradigm==='timing_3arm'?`
-  <label>阅读强制开关（<code>require_read</code>）
-   <select data-proj="require_read">
-    <option value="false" ${!proj.require_read?'selected':''}>全员广播送达，但由智能体自主决定是否点开阅读（推荐 · 贴近真实平台生态）</option>
-    <option value="true" ${proj.require_read?'selected':''}>送达并强制标记已读（require_read=true）</option>
-   </select>
-  </label>
-  <label>待投放的干预材料 / 正式通报文本（与 T0 初始帖严格隔离，仅在 T${proj.early_step} 或 T${proj.late_step} 进入对应实验组）
-   <textarea data-proj="stimulus_text" rows="4" maxlength="800" placeholder="请录入实验干预信息或通报正文…">${e(proj.stimulus_text)}</textarea>
-  </label>`:''}
-
-  ${proj.paradigm==='single_factor'?`
-  <label>实验组刺激 / 干预材料正文（对照组不投放此材料，实验组在 T${proj.intervention_step} 投放）
-   <textarea data-proj="stimulus_text" rows="4" maxlength="800" placeholder="请录入向实验组投放的信息刺激正文…">${e(proj.stimulus_text)}</textarea>
-  </label>`:''}
-
-  ${proj.paradigm==='factorial_2x2'?`
-  <div class="factorialEditor">
-   <h3>2×2 实验因素与四组刺激材料定义</h3>
-   <div class="fields">
-    <label>因素 A 名称<input data-proj="factorA_name" value="${e(proj.factorA_name)}"></label>
-    <label>因素 A · 水平 1<input data-proj="factorA_l1" value="${e(proj.factorA_l1)}"></label>
-    <label>因素 A · 水平 2<input data-proj="factorA_l2" value="${e(proj.factorA_l2)}"></label>
+  <details class="advSettings" style="margin-top:12px" ${proj.stimulus_text?.trim()?'open':''}>
+   <summary>全局共享初始背景帖与统一干预正文（兼容历史模板快速编辑）</summary>
+   <div style="margin-top:10px">
+    <label>干预材料 / 官方通报正文（如各组共用同一正文但投放时机不同）
+     <textarea data-proj="stimulus_text" rows="3" maxlength="800" placeholder="选填：录入实验干预信息或通报正文…">${e(proj.stimulus_text)}</textarea>
+    </label>
+    <label>T0 社区初始讨论种子帖（每行一条，与第 3 步信息流同步）
+     <textarea data-proj="seed_posts_text" rows="3" maxlength="2000" placeholder="每行输入一条初始帖子正文…">${e(proj.seed_posts_text)}</textarea>
+    </label>
    </div>
-   <div class="fields">
-    <label>因素 B 名称<input data-proj="factorB_name" value="${e(proj.factorB_name)}"></label>
-    <label>因素 B · 水平 1<input data-proj="factorB_l1" value="${e(proj.factorB_l1)}"></label>
-    <label>因素 B · 水平 2<input data-proj="factorB_l2" value="${e(proj.factorB_l2)}"></label>
-   </div>
-   <div class="cellGrid">
-    <label><b>实验组 1（${e(proj.factorA_l1)} × ${e(proj.factorB_l1)}）</b><textarea data-proj="cell_A1B1" rows="2" placeholder="描述或录入该条件下的情境与刺激材料…">${e(proj.cell_A1B1)}</textarea></label>
-    <label><b>实验组 2（${e(proj.factorA_l1)} × ${e(proj.factorB_l2)}）</b><textarea data-proj="cell_A1B2" rows="2" placeholder="描述或录入该条件下的情境与刺激材料…">${e(proj.cell_A1B2)}</textarea></label>
-    <label><b>实验组 3（${e(proj.factorA_l2)} × ${e(proj.factorB_l1)}）</b><textarea data-proj="cell_A2B1" rows="2" placeholder="描述或录入该条件下的情境与刺激材料…">${e(proj.cell_A2B1)}</textarea></label>
-    <label><b>实验组 4（${e(proj.factorA_l2)} × ${e(proj.factorB_l2)}）</b><textarea data-proj="cell_A2B2" rows="2" placeholder="描述或录入该条件下的情境与刺激材料…">${e(proj.cell_A2B2)}</textarea></label>
-   </div>
-  </div>`:''}
-
-  <label>T0 社区初始讨论种子帖（每行一条帖子，作为各实验组共享的初始社区信息池）
-   <textarea data-proj="seed_posts_text" rows="4" maxlength="2000" placeholder="每行输入一条初始社区背景帖正文（建议 2–5 条）…">${e(proj.seed_posts_text)}</textarea>
-  </label>`
+  </details>`
  }
 
  // STAGE 5: 观察指标、量表、测评方式与测量时间
@@ -662,19 +823,21 @@ function renderStageContent(s,proj){
   </div>`).join('')}
  </div>`:`<div class="cssNote"><b>基础检查通过。</b> 请最后核对各实验组是否只改变了计划中的自变量，以及智能体输入是否符合预期。</div>`}
 
- <h3>一、三层配置摘要（含生效值核对）</h3>
+ <h3>一、三层配置摘要（含生效值与支持边界核对）</h3>
  <div class="tableScroll">
   <table>
-   <thead><tr><th style="width:18%">配置层级</th><th style="width:28%">设计要素</th><th>当前生效值</th></tr></thead>
+   <thead><tr><th style="width:18%">配置层级</th><th style="width:26%">设计要素</th><th>当前生效值</th></tr></thead>
    <tbody>
-    <tr><td><b>核心研究设计</b></td><td>实验类型与分组</td><td>${e(pMeta.name)}（${e(pMeta.armsLabel)}）</td></tr>
-    <tr><td><b>核心研究设计</b></td><td>参与样本与轮次</td><td>${proj.n_users} 名数字人口 · 共 ${proj.n_steps} 轮互动（${est.measurementSteps.map(t=>'T'+t).join(' / ')} 施测）</td></tr>
-    <tr><td><b>核心研究设计</b></td><td>点赞数量可见性</td><td>${proj.paradigm==='platform_cue'?'对照比较：显示点赞数量 vs 隐藏点赞数量（后端已打通）':(showLikesOn?'显示点赞数量':'隐藏点赞数量（后端已打通）')}</td></tr>
-    <tr><td><b>模拟机制</b></td><td>推荐、关系与记忆</td><td>${proj.recommendation==='llm'?'大模型语义重排':'多因素加权推荐'}（每轮 ${proj.recommendation_count} 条）· 关注密度 ${proj.follow_probability} · 每 ${proj.memory_interval} 轮整理长期记忆</td></tr>
+    <tr><td><b>核心研究设计</b></td><td>实验场景与流程</td><td>${e(getScenarioMeta(proj.scenario).name)}（${(proj.customFlow||getScenarioMeta(proj.scenario).defaultFlow).map(x=>e(x.label)).join(' → ')}）</td></tr>
+    <tr><td><b>核心研究设计</b></td><td>实验条件与分配</td><td>共 ${(proj.conditions||[]).filter(c=>c.enabled!==false).length} 个启用条件 · ${e((ALLOCATION_MODES.find(a=>a.id===proj.allocationMode)||ALLOCATION_MODES[0]).label)}</td></tr>
+    <tr><td><b>核心研究设计</b></td><td>参与样本与时序</td><td>${proj.n_users} 名数字人口 · ${proj.scenario==='individual'?'单次独立刺激':`共 ${proj.n_steps} 轮互动`}（${est.measurementSteps.map(t=>'T'+t).join(' / ')} 施测）</td></tr>
+    <tr><td><b>核心研究设计</b></td><td>点赞数量可见性</td><td>${proj.paradigm==='platform_cue'?'对照比较：显示点赞数量 vs 隐藏点赞数量（已接入模拟引擎）':(showLikesOn?'显示点赞数量':'隐藏点赞数量（已接入模拟引擎）')}</td></tr>
+    <tr><td><b>模拟机制</b></td><td>推荐、关系与记忆</td><td>${proj.scenario==='individual'?'独立刺激模式（不启用社交网络与推荐算法）':`${proj.recommendation==='llm'?'大模型语义重排':'多因素加权推荐'}（每轮 ${proj.recommendation_count} 条）· 关注密度 ${proj.follow_probability} · 每 ${proj.memory_interval} 轮整理长期记忆`}</td></tr>
     <tr><td><b>高级技术生效值</b></td><td>复现、模型与预算</td><td>随机种子 ${e((proj.harness?.seeds||[proj.seed]).join(', '))} · 温度 ${rt.temperature} · 上限 ${rt.maxTokens} tokens · 预计总调用 ≈ ${est.totalCalls.toLocaleString()} 次</td></tr>
    </tbody>
   </table>
  </div>
+ <p class="muted" style="font-size:12px;margin-top:8px">支持边界：${e(getScenarioMeta(proj.scenario).capabilityLabel)}；多条件批量编排与自定义流程支持完整配置保存与协议导出。</p>
 
  <div class="row wrap gap" style="margin-top:12px">
   ${btn('jumpCompare','查看实验条件对照','compare','btn')}
@@ -727,35 +890,53 @@ function renderStageContent(s,proj){
 // 4. COLLABORATIVE EXPERIMENT DESIGNER SHELL (#design)
 // ============================================================================
 function blueprintPane(s,proj,audit){
- const pMeta=PARADIGMS.find(x=>x.id===proj.paradigm)||PARADIGMS[1]
+ const sc=getScenarioMeta(proj.scenario)
  const est=estimateProjectResources(proj)
  const cohortLabel=proj.cohortMeta?.name||proj.peopleSource||(proj.cohortSource==='pool_jiangxi'?'公共事件参与者（微博脱敏）':'中国青年人口（CFPS 2022 衍生）')
+ const activeConds=(proj.conditions||[]).filter(c=>c.enabled!==false)
+ const flow=proj.customFlow?.length?proj.customFlow:sc.defaultFlow
+ const allocName=(ALLOCATION_MODES.find(a=>a.id===proj.allocationMode)||ALLOCATION_MODES[0]).label
 
  return `<aside class="blueprintPane scroll" id="draftInfo">
   <div class="spread">
-   <small class="muted" style="font-weight:600">实验蓝图</small>
+   <small class="muted" style="font-weight:600">动态实验蓝图</small>
    <span class="projStatus ${audit.ready?'ready':'draft'}">${dot('inherit')}${audit.ready?'方案就绪':'待完善 ('+(audit.conflicts.length+audit.missing.length)+')'}</span>
   </div>
   <h3 style="margin:6px 0 2px">${e(proj.title)}</h3>
-  <small>${e(pMeta.name)} · ${e(pMeta.armsLabel)}</small>
+  <small>${e(sc.name)} · 共 ${activeConds.length} 个条件</small>
 
-  <div class="bpCard">
-   <div class="spread"><b>实验分组与测量时序</b><small class="mono">T0–T${proj.n_steps}</small></div>
-   ${armsBlueprintSvg(proj)}
+  <!-- 5-Stage Dynamic Chain: 研究人群 → 实验环境 → 条件差异 → 互动流程 → 测量结果 -->
+  <div class="bpCard bpChainCard">
+   <div class="bpChainRow"><span class="bpChainKey">1. 研究人群</span><span class="bpChainVal">${proj.n_users} 人 · ${e(cohortLabel.slice(0,14))}</span></div>
+   <div class="bpChainRow"><span class="bpChainKey">2. 实验环境</span><span class="bpChainVal">${e(sc.name)}${sc.id==='individual'?'（无社交网络）':` · 点赞${proj.platformEnv?.cues?.show_likes===false?'隐藏':'显示'}`}</span></div>
+   <div class="bpChainRow"><span class="bpChainKey">3. 条件差异</span><span class="bpChainVal">${activeConds.length} 个启用条件 · ${e(allocName.slice(0,10))}</span></div>
+   <div class="bpChainRow"><span class="bpChainKey">4. 互动流程</span><span class="bpChainVal">${flow.map(x=>e(x.label)).slice(0,3).join(' → ')}${flow.length>3?'…':''}</span></div>
+   <div class="bpChainRow"><span class="bpChainKey">5. 测量结果</span><span class="bpChainVal">${est.measurementSteps.map(t=>'T'+t).join(' / ')}</span></div>
   </div>
 
   <div class="bpCard">
-   <div class="spread"><b>社会网络与信息流机制</b><small>${proj.recommendation==='llm'?'LLM 重排':'加权算法'}</small></div>
+   <div class="spread"><b>实验条件一览（${activeConds.length}）</b>${btn('section:3','编辑','edit','link')}</div>
+   <div class="bpCondPills">
+    ${activeConds.slice(0,8).map((c,i)=>`<span class="bpCondChip"><b>${i+1}</b>${e(c.label)}</span>`).join('')}
+    ${activeConds.length>8?`<span class="bpCondChip muted">+ 其余 ${activeConds.length-8} 项</span>`:''}
+   </div>
+  </div>
+
+  ${sc.id!=='individual'?`<div class="bpCard">
+   <div class="spread"><b>社会网络与信息流机制</b><small>${proj.recommendation==='llm'?'语义重排':'加权算法'}</small></div>
    ${envNetworkBlueprintSvg(proj)}
-  </div>
+  </div>`:`<div class="bpCard">
+   <div class="spread"><b>独立暴露机制示意</b><small>无群体互动</small></div>
+   ${scenarioVisualSvg('individual')}
+  </div>`}
 
   <div class="bpCard">
-   <div class="spread"><b>研究对象构成</b>${btn('section:1','调整','edit','link')}</div>
+   <div class="spread"><b>研究对象与规模估算</b>${btn('section:1','调整','edit','link')}</div>
    <div class="row gap" style="margin-top:8px">
     <div class="row" style="gap:3px">${Array.from({length:Math.min(5,proj.n_users)},(_,i)=>avatar(i,24)).join('')}</div>
     <div class="cut"><b style="font-size:13px">${proj.n_users} 人</b><small style="display:block" class="cut">${e(cohortLabel)}</small></div>
    </div>
-   <div class="spread line" style="padding:8px 0 4px;margin-top:6px"><small>年龄区间 / 意见领袖</small><small><b>${proj.age_min}–${proj.age_max} 岁 · ${proj.n_influencers} 名领袖</b></small></div>
+   <div class="spread line" style="padding:8px 0 4px;margin-top:6px"><small>年龄区间</small><small><b>${proj.age_min}–${proj.age_max} 岁</b></small></div>
    <div class="spread" style="padding-top:4px"><small>预估总调用规模</small><small class="mono"><b>≈ ${est.totalCalls.toLocaleString()} 次</b></small></div>
   </div>
 
@@ -769,7 +950,7 @@ function blueprintPane(s,proj,audit){
   <div class="stack" style="gap:8px;margin-top:12px">
    ${btn('previewActiveProject','结构预演（进入模拟控制室）','play','btn primary')}
    <div class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-    ${btn('exportActiveJson','引擎 JSON','download','btn')}
+    ${btn('exportActiveJson','配置 JSON','download','btn')}
     ${btn('exportActiveMd','研究方案 MD','report','btn')}
    </div>
   </div>

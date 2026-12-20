@@ -1,8 +1,12 @@
 import {selectedScale,assessmentBank} from './custom-scales.mjs'
-// SOCIUS Project Lifecycle, Python Engine Config Mapping, Design Auditor,
+// SOCIUS Project Lifecycle, Universal Experiment Schema, Design Auditor,
 // Honest Collaborative Design Assistant & Model Runtime Manager.
 import {e,btn,icon} from './ui.mjs'
 import {schedule} from './core.mjs'
+import {
+ SCENARIOS,getScenarioMeta,defaultFlowForScenario,
+ buildDefaultDesignDimensions,buildUniversalRepresentation,generateFactorialConditions
+} from './scenarios.mjs'
 
 export const PARADIGMS=[
  {
@@ -184,12 +188,30 @@ export function createBlankProject(seq=1,overrides={}){
   status:'draft', // 'draft' | 'ready' | 'previewed'
   templateOrigin:null,
   collabMode:'stepwise', // 'stepwise' | 'full' | 'manual'
-  // Stage 1: Purpose & Design
+  // Stage 1: Research Idea & Experimental Scenario
   topic:'',
+  researchIdea:'',
+  researchPurpose:'',
+  theoryBasis:'',
   question:'',
   hypothesis:'',
+  scenario:null, // hydrated from paradigm if not explicitly provided
+  customFlow:null,
+  useCustomFlow:false,
   paradigm:'platform_cue',
   manipulatedVariable:'show_likes', // 'show_likes' | 'intervention_post' | 'none'
+  // Decoupled Experimental Design Dimensions (Step 4)
+  conditionMode:null,
+  allocationMode:'parallel_twin', // 'parallel_twin' | 'between' | 'within' | 'mixed'
+  factors:null,
+  conditions:null,
+  temporal:null,
+  interactionConfig:{
+   partnerRole:'同伴支持者',
+   groupSize:2,
+   rules:'围绕既定情境开展多轮结构化回复，保持自然交流语气',
+   turns:6
+  },
   // Stage 2: Participants & Cohort
   cohortSource:'pool_cfps', // 'pool_cfps' | 'pool_jiangxi' | 'saved_cohort' | 'uploaded' | 'parametric'
   savedCohortId:'',
@@ -340,6 +362,35 @@ export function normalizeProject(p){
  if(!p.manipulatedVariable){
   p.manipulatedVariable=p.paradigm==='platform_cue'?'show_likes':(p.paradigm==='exploratory'?'none':'intervention_post')
  }
+ // Hydrate decoupled scenario, customFlow, factors, conditions, allocation & temporal dimensions
+ const fallbackDim=buildDefaultDesignDimensions(p.paradigm||'platform_cue',p)
+ if(!p.scenario||!SCENARIOS.some(s=>s.id===p.scenario)){
+  p.scenario=fallbackDim.scenario
+ }
+ if(!Array.isArray(p.customFlow)||!p.customFlow.length){
+  p.customFlow=defaultFlowForScenario(p.scenario)
+ }
+ if(!p.conditionMode){
+  p.conditionMode=fallbackDim.conditionMode
+ }
+ if(!p.allocationMode){
+  p.allocationMode=fallbackDim.allocationMode
+ }
+ if(!Array.isArray(p.factors)){
+  p.factors=fallbackDim.factors
+ }
+ if(!Array.isArray(p.conditions)||!p.conditions.length){
+  p.conditions=fallbackDim.conditions
+ }
+ if(!p.temporal||typeof p.temporal!=='object'){
+  p.temporal=fallbackDim.temporal
+ }
+ if(!p.interactionConfig||typeof p.interactionConfig!=='object'){
+  p.interactionConfig={partnerRole:'同伴支持者',groupSize:2,rules:'围绕既定情境开展多轮结构化回复，保持自然交流语气',turns:6}
+ }
+ if(p.researchIdea==null)p.researchIdea=''
+ if(p.researchPurpose==null)p.researchPurpose=''
+ if(p.theoryBasis==null)p.theoryBasis=''
  return p
 }
 
@@ -491,23 +542,25 @@ export function getMeasurementSteps(proj){
 
 export function estimateProjectResources(proj){
  const pObj=PARADIGMS.find(x=>x.id===proj.paradigm)||PARADIGMS[1]
- const arms=pObj.armsCount
+ const activeConds=(proj.conditions||[]).filter(c=>c.enabled!==false)
+ const arms=Math.max(1,activeConds.length||pObj.armsCount)
+ const armsLabel=activeConds.length?`共 ${activeConds.length} 个启用条件`:pObj.armsLabel
  const n=proj.n_users||30
- const T=proj.n_steps||12
+ const T=proj.scenario==='individual'?1:(proj.n_steps||12)
  const mSteps=getMeasurementSteps(proj)
  const targetN=proj.assessment_target_only?Math.max(4,Math.round(n*0.25)):n
  // Shared prefix optimization for timing_3arm
- const effectiveArmSteps=proj.paradigm==='timing_3arm'
+ const effectiveArmSteps=proj.paradigm==='timing_3arm'&&arms===3
   ? (T + (T - Math.max(0,(proj.early_step||4)-1)) + (T - Math.max(0,(proj.late_step||8)-1)))
   : (T * arms)
  const decisions=n*effectiveArmSteps
- const llmRecs=proj.recommendation==='llm'?n*effectiveArmSteps:0
- const shortMem=n*effectiveArmSteps
- const longMem=n*Math.floor(effectiveArmSteps/Math.max(1,proj.memory_interval||3))
+ const llmRecs=proj.scenario!=='individual'&&proj.recommendation==='llm'?n*effectiveArmSteps:0
+ const shortMem=proj.scenario==='individual'?0:n*effectiveArmSteps
+ const longMem=proj.scenario==='individual'?0:n*Math.floor(effectiveArmSteps/Math.max(1,proj.memory_interval||3))
  const scaleCalls=targetN*mSteps.length*arms*(proj.use_supplemental_4?2:1)
  return {
   arms,
-  armsLabel:pObj.armsLabel,
+  armsLabel,
   measurementSteps:mSteps,
   targetN,
   decisions,
@@ -642,13 +695,18 @@ export function compilePythonConfig(proj,runtime=DEFAULT_RUNTIME){
   factorial_condition:proj.paradigm==='factorial_2x2'?`${proj.factorA_name} × ${proj.factorB_name}`:null,
   intervention_post_count:proj.paradigm==='factorial_2x2'?Number(proj.intervention_post_count||4):0,
   socius_experiment_protocol:{
-   schema_version:'socius-design-2.1',
+   schema_version:'socius-design-2.2',
    title:proj.title,
+   scenario:proj.scenario||'sequential',
+   research_purpose:proj.researchPurpose||null,
+   research_idea:proj.researchIdea||null,
+   theory_basis:proj.theoryBasis||null,
    paradigm:proj.paradigm,
    research_question:proj.question||null,
    hypothesis:proj.hypothesis||null,
    cohort_provenance:proj.cohortMeta||{source:proj.cohortSource,label:proj.peopleSource||proj.cohortSource,n_users:proj.n_users},
    platform_environment:proj.platformEnv||defaultPlatformEnv(),
+   universal_representation:buildUniversalRepresentation(proj),
    experiment_harness:{
     schema_version:'socius-harness/v0.1',
     seeds:proj.harness?.seeds||[proj.seed||42],
@@ -658,23 +716,14 @@ export function compilePythonConfig(proj,runtime=DEFAULT_RUNTIME){
    measurement_steps:mSteps,
    ...(custom?{assessment_bank:assessmentBank(custom)}:{}),
    seed_posts:seedPosts,
-   conditions:proj.paradigm==='exploratory'
-    ? [{arm:'baseline',treatment:null}]
-    : proj.paradigm==='platform_cue'
-    ? [
-       {arm:'control_show_likes',label:'对照组（显示点赞数量）',overrides:{show_likes:true},backend_executable:true},
-       {arm:'treatment_hide_likes',label:'实验组（隐藏点赞数量）',overrides:{show_likes:false},backend_executable:true}
-      ]
-    : proj.paradigm==='single_factor'
-    ? [{arm:'control',treatment:null},{arm:'treatment',step:proj.intervention_step,require_read:proj.require_read,stimulus:proj.stimulus_text}]
-    : proj.paradigm==='timing_3arm'
-    ? [{arm:'none',step:null},{arm:'early',step:proj.early_step,require_read:proj.require_read,stimulus:proj.stimulus_text},{arm:'late',step:proj.late_step,require_read:proj.require_read,stimulus:proj.stimulus_text}]
-    : [
-       {arm:'A1_B1',factorA:proj.factorA_l1,factorB:proj.factorB_l1,stimulus:proj.cell_A1B1},
-       {arm:'A1_B2',factorA:proj.factorA_l1,factorB:proj.factorB_l2,stimulus:proj.cell_A1B2},
-       {arm:'A2_B1',factorA:proj.factorA_l2,factorB:proj.factorB_l1,stimulus:proj.cell_A2B1},
-       {arm:'A2_B2',factorA:proj.factorA_l2,factorB:proj.factorB_l2,stimulus:proj.cell_A2B2}
-      ]
+   conditions:(proj.conditions||[]).filter(c=>c.enabled!==false).map(c=>({
+    arm:c.id,
+    label:c.label,
+    factor_values:c.factorValues||{},
+    inject_step:c.injectStep??null,
+    stimulus:c.stimulus||'',
+    overrides:c.overrides||{}
+   }))
   }
  }
  return JSON.stringify(engineConfig,null,2)
@@ -705,31 +754,32 @@ export function scaleBundle(proj,runtime=DEFAULT_RUNTIME){
 }
 
 export function buildResearchProtocolMd(proj,runtime=DEFAULT_RUNTIME){
- const pObj=PARADIGMS.find(x=>x.id===proj.paradigm)||PARADIGMS[1]
+ const sc=getScenarioMeta(proj.scenario)
  const est=estimateProjectResources(proj)
  const custom=selectedScale(proj)
  const scaleName=custom?custom.title+'（自定义，'+custom.items.length+' 题）':proj.primary_scale_id==='dibao_likert_13'?'公共议题、社会分配与网络互动主量表（13 题）':'青年就业、工作压力与经济心态量表（22 题）'
+ const activeConds=(proj.conditions||[]).filter(c=>c.enabled!==false)
  return `# SOCIUS 实验研究方案：${proj.title}
 
-## 1. 研究目的与设计类型
-- **研究议题**：${proj.topic||'（未填写）'}
-- **实验设计范式**：${pObj.name}（${pObj.armsLabel} · 引擎入口 \`${pObj.engineEntry}\`）
-- **研究问题（选填）**：${proj.question||'（研究者未预设，按探索/自有方案执行）'}
-- **工作假设（选填）**：${proj.hypothesis||'（未预设假设）'}
+## 1. 研究构想与实验场景
+- **研究议题**：${proj.topic||proj.researchIdea||'（未填写）'}
+- **实验场景**：${sc.name}（${sc.en}）
+- **核心流程**：${(proj.customFlow||sc.defaultFlow).map(x=>x.label).join(' → ')}
+- **研究问题（选填）**：${proj.question||'（研究者未预设，按自有方案执行）'}
+- **理论依据 / 工作假设（选填）**：${proj.hypothesis||proj.theoryBasis||'（未预设）'}
 
-## 2. 研究对象与分组方式
+## 2. 研究对象与分配方式
 - **人口样本来源**：${proj.peopleSource||proj.cohortSource}
-- **样本规模**：N = ${proj.n_users}（年龄范围 ${proj.age_min}–${proj.age_max} 岁，意见领袖 ${proj.n_influencers} 人）
-- **分组与测评范围**：共享 T0 初始群体跨条件对照；${proj.assessment_target_only?'仅对目标子群体施测（assessment_target_only=true）':'全员独立施测（assessment_target_only=false）'}
+- **样本规模**：N = ${proj.n_users}（年龄范围 ${proj.age_min}–${proj.age_max} 岁${sc.id==='individual'?'':`，意见领袖 ${proj.n_influencers} 人`}）
+- **分配与测评范围**：${proj.allocationMode||'parallel_twin'}；${proj.assessment_target_only?'仅对目标子群体施测':'全员独立施测'}
 
-## 3. 数字社会环境与平台机制
-- **社交网络**：初始关注密度 p = ${proj.follow_probability}，互关朋友对 = ${proj.n_friend_pairs}，允许运行中动态调整关注 = ${proj.enable_relation_updates}
-- **推荐机制**：${proj.recommendation==='llm'?'LLM 语义重排':'基线多因素加权'}（每步推送 ${proj.recommendation_count} 条 / 候选池 ${proj.candidate_count} 条；权重：热度 ${proj.popularity_weight} · 时效 ${proj.recency_weight} · 兴趣 ${proj.interest_weight} · 社交 ${proj.social_weight}）
-- **智能体认知与反思**：允许开放互动 = ${proj.enable_agent_interaction}，长期反思间隔 = 每 ${proj.memory_interval} 步（智能体可自主跳过推荐并保持静默）
+## 3. 实验环境与互动机制
+- **社交网络**：${sc.id==='individual'?'独立暴露（不启用成员间社交网络）':`初始关注密度 p = ${proj.follow_probability}，互关朋友对 = ${proj.n_friend_pairs}，允许动态调整关注 = ${proj.enable_relation_updates}`}
+- **信息呈现与推荐**：${sc.id==='individual'?'直接独立呈现刺激材料':`${proj.recommendation==='llm'?'大模型语义重排':'多因素加权推荐'}（每轮推送 ${proj.recommendation_count} 条；点赞数量可见性 = ${proj.platformEnv?.cues?.show_likes!==false?'显示':'隐藏'}）`}
 
-## 4. 实验条件、材料与时序
-- **模拟总步数**：T0 – T${proj.n_steps}
-${proj.paradigm==='timing_3arm'?`- **干预时机三组**：无干预对照 / 早干预（T${proj.early_step}）/ 晚干预（T${proj.late_step}），强制阅读 = ${proj.require_read}\n- **干预材料**：${proj.stimulus_text||'（待填写）'}`:proj.paradigm==='single_factor'?`- **单因素两组**：对照组 vs 干预组（T${proj.intervention_step} 投放，强制阅读 = ${proj.require_read}）\n- **刺激材料**：${proj.stimulus_text||'（待填写）'}`:proj.paradigm==='factorial_2x2'?`- **2×2 因素结构**：${proj.factorA_name}（${proj.factorA_l1} / ${proj.factorA_l2}） × ${proj.factorB_name}（${proj.factorB_l1} / ${proj.factorB_l2}）`:'- **探索性模拟**：不注入外部干预刺激，观察自发互动演化'}
+## 4. 实验条件与时间结构
+- **启用条件数**：共 ${activeConds.length} 个条件（${activeConds.map(c=>c.label).join(' / ')}）
+- **互动轮次**：${sc.id==='individual'?'单次独立刺激':`T0 – T${proj.n_steps}`}
 
 ## 5. 观察指标与测量日程
 - **主测量工具**：${scaleName}
@@ -737,9 +787,9 @@ ${proj.paradigm==='timing_3arm'?`- **干预时机三组**：无干预对照 / �
 - **施测时间点**：${est.measurementSteps.map(t=>'T'+t).join(' · ')}（证据不足严格记为 \`null\`，不作插补）
 
 ## 6. 复现参数与资源估算
-- **随机种子**：模拟种子 \`seed=${proj.seed}\` · 网络种子 \`network_seed=${proj.network_seed||proj.seed}\`
+- **随机种子**：模拟种子 \`seed=${proj.seed}\` · 多种子清单 \`${(proj.harness?.seeds||[proj.seed]).join(', ')}\`
 - **模型配置**：服务地址 \`${runtime.baseUrl}\` · 模拟决策/记忆 \`${proj.model_override_mode==='custom'?proj.simulation_model:runtime.simulationModel}\`
-- **预估模型调用规模**：行为决策 ${est.decisions.toLocaleString()} + 记忆反思 ${est.memories.toLocaleString()} + 独立测评 ${est.assessments.toLocaleString()}${est.llmRecs?` + LLM 推荐 ${est.llmRecs.toLocaleString()}`:''} = **约 ${est.totalCalls.toLocaleString()} 次**
+- **预估模型调用规模**：行为决策 ${est.decisions.toLocaleString()} + 记忆反思 ${est.memories.toLocaleString()} + 独立测评 ${est.assessments.toLocaleString()}${est.llmRecs?` + 语义推荐 ${est.llmRecs.toLocaleString()}`:''} = **约 ${est.totalCalls.toLocaleString()} 次**
 `
 }
 
@@ -796,28 +846,35 @@ export function toStudioPreviewConfig(proj,samplePools=[]){
  }
 }
 
-// Marked Demonstration Dialogues (local rule demo, never disguised as live LLM)
+// Marked Demonstration Dialogues (diverse scenarios, local rule demo, never disguised as live LLM)
 export const DEMO_DIALOGUES=[
  {
-  id:'likes_repost',
-  badge:'示范 1',
-  title:'点赞数量可见性对未经证实信息转发意愿的影响',
-  userPrompt:'我想研究社交媒体上的点赞数量是否会影响用户对未经证实信息的转发意愿，希望比较显示和隐藏点赞数量两种情况。',
-  explanation:'展示助手如何识别平台线索自变量、构建显示/隐藏点赞数对照组与控制变量清单，并交由研究者逐项确认。'
+  id:'news_credibility',
+  badge:'独立刺激',
+  title:'新闻事实核查标签与 AI 身份披露对可信度判断的影响',
+  userPrompt:'我想研究不同的事实核查标签和 AI 生成标注，是否会影响读者对一条健康新闻的可信度判断，不需要成员之间互相讨论。',
+  explanation:'推荐「独立刺激与反应」场景，跳过不必要的社交网络与推荐配置。'
  },
  {
-  id:'algo_anxiety',
-  badge:'示范 2',
-  title:'推荐排序偏好对青年求职焦虑扩散的影响',
-  userPrompt:'我想研究平台推荐算法偏重高热度内容与偏重社交关注关系时，36名18到30岁求职青年的焦虑情绪如何演化，跑12步，用就业心理量表每3步测一次。',
-  explanation:'展示助手如何提取研究议题、推荐青年人口样本、设定推荐排序偏好与量表间隔。'
+  id:'likes_repost',
+  badge:'连续信息流',
+  title:'点赞数量可见性对未经证实信息转发意愿的影响',
+  userPrompt:'我想研究社交媒体上的点赞数量是否会影响用户对未经证实信息的转发意愿，希望比较显示和隐藏点赞数量两种情况。',
+  explanation:'推荐「连续信息接触」场景，配置显示/隐藏点赞数对照与控制变量清单。'
+ },
+ {
+  id:'social_support',
+  badge:'受控互动',
+  title:'信息支持与情感支持对求职受挫青年的作用比较',
+  userPrompt:'我希望比较信息支持与情感支持两种不同类型的社会支持，在多轮交流中如何影响36名18到30岁求职受挫青年的焦虑与自我效能。',
+  explanation:'推荐「受控社会互动」场景与青年人口样本、就业心态量表。'
  },
  {
   id:'rumor_timing',
-  badge:'示范 3',
-  title:'公共事件中核查信息早晚介入的时机比较',
-  userPrompt:'我们已有研究方案：50名公共事件参与者，12个时间步，对比无辟谣、第3步早辟谣和第8步晚辟谣三组，观察讨论中的信息核查和来源引用变化。',
-  explanation:'展示成熟方案的快速配置建议，不编造未提供的刺激正文。'
+  badge:'社区演化',
+  title:'官方通报发布时机对网络讨论演化的影响',
+  userPrompt:'我希望观察官方通报的发布时间如何影响网络讨论的演化：50名公共事件参与者，12个时间步，对比无通报、第4步早通报和第8步晚通报三组。',
+  explanation:'推荐「动态社区演化」场景，复用完整社交网络、推荐分发与时序干预。'
  }
 ]
 
@@ -878,12 +935,28 @@ export function processAssistantTurn(rawText,proj,samplePools=[],isDemo=false){
   }
  }
 
- // 2. Detect Paradigm & Platform Variable Manipulation
+ // 2. Detect Experimental Scenario + Paradigm & Variable Manipulation
  let designBrief=null
- if(/(点赞.{0,10}(显示|隐藏|可见|影响)|隐藏点赞|点赞数量)/.test(text)){
+ if(/(可信度|广告效果|AI\s*身份|身份披露|标签.*判断|单条|独立阅读|不需要.*讨论|框架.*态度|提示方式)/.test(text)){
+  proposals.scenario='individual'
+  proposals.conditionMode='single_factor'
+  proposals.paradigm='single_factor'
+  proposals.follow_probability=0
+  proposals.enable_agent_interaction=false
+  reasons.push('你希望观察不同材料或标签对个体判断的影响，当前研究可以从「独立刺激与反应」开始，无需构建完整的社会网络或推荐算法')
+  designBrief={
+   candidateIV:'信息材料 / 事实核查或 AI 身份标签（独立暴露）',
+   arms:'对照组（无标签） ｜ 实验组（带标签或不同框架，可在第 4 步自由增减更多条件）',
+   controlledVars:'保持一致：数字人口样本、材料主体内容与测量量表（不引入同伴互动干扰）',
+   suggestedMeasures:'即时可信度判断、态度变化与分享意愿（支持自定义量表）',
+   openDecisions:'待您决定：需要对比的标签水平数量、具体新闻或材料正文'
+  }
+ }else if(/(点赞.{0,10}(显示|隐藏|可见|影响)|隐藏点赞|点赞数量|信息流排序|选择性接触|点击行为)/.test(text)){
+  proposals.scenario='sequential'
+  proposals.conditionMode='single_factor'
   proposals.paradigm='platform_cue'
   proposals.manipulatedVariable='show_likes'
-  reasons.push('识别到平台社会线索操纵（点赞数量可见性）→ 建议采用「平台线索对照实验（显示 vs 隐藏点赞数量）」')
+  reasons.push('识别到信息流呈现与点赞可见性操纵 → 推荐「连续信息接触」场景（显示 vs 隐藏点赞数量）')
   if(!proposals.topic){
    proposals.topic='点赞数量可见性对未经证实信息转发意愿的影响'
    reasons.push('梳理研究议题为「点赞数量可见性对未经证实信息转发意愿的影响」')
@@ -900,18 +973,38 @@ export function processAssistantTurn(rawText,proj,samplePools=[],isDemo=false){
    suggestedMeasures:'核心因变量：目标帖转发次数、实际浏览率、评论核查表达（可叠加信息核查编码题或自定义转发意愿量表）',
    openDecisions:'待您决定：目标未经证实帖的原始正文与点赞基数、样本规模及是否同时控制推荐算法的热度权重'
   }
+ }else if(/(社会支持|信息支持|情感支持|人际说服|小组讨论|人智协作|多轮交流|对话)/.test(text)){
+  proposals.scenario='interaction'
+  proposals.conditionMode=/(2\s*[*×xX]\s*2|双因素|两因素|交叉)/.test(text)?'factorial':'single_factor'
+  proposals.paradigm=proposals.conditionMode==='factorial'?'factorial_2x2':'single_factor'
+  reasons.push('识别到指定对象之间的社会支持或受控交流 → 推荐「受控社会互动」场景，重点配置互动角色、规则与反馈类型')
+  designBrief={
+   candidateIV:'互动支持类型 / 沟通策略（如信息支持 vs 情感支持）',
+   arms:'可在第 4 步按单因素或多因素自由展开实验矩阵',
+   controlledVars:'保持一致：参与人群、情境背景、互动轮次与基线测量',
+   suggestedMeasures:'心理状态变化（焦虑/自我效能）、求助与采纳意愿、对话内容编码',
+   openDecisions:'待您决定：互动对象角色（同伴 / AI 助手）、互动轮次及是否叠加归因情境因素'
+  }
  }else if(/(2\s*[*×xX]\s*2|双因素|两因素|交叉设计|交互效应)/.test(text)){
+  proposals.scenario='community'
+  proposals.conditionMode='factorial'
   proposals.paradigm='factorial_2x2'
-  reasons.push('识别到双因素交叉结构 → 建议采用「双因素 2×2 实验」')
- }else if(/(早.{0,8}晚|时机|时间点对比|三组配对|无辟谣.{0,10}早|早通报)/.test(text)){
+  reasons.push('识别到多因素交叉结构 → 推荐「动态社区演化」并开启多因素实验矩阵')
+ }else if(/(早.{0,8}晚|时机|时间点对比|三组配对|无辟谣.{0,10}早|早通报|官方通报.*演化)/.test(text)){
+  proposals.scenario='community'
+  proposals.conditionMode='single_factor'
   proposals.paradigm='timing_3arm'
-  reasons.push('识别到介入早晚时序对比 → 建议采用「干预时机配对实验（3 组）」')
+  reasons.push('识别到公共事件讨论与介入时机比较 → 推荐「动态社区演化」场景，保留完整社交网络、推荐分发与时序干预')
  }else if(/(对照|实验组|干预组|相比|对比|vs|VS)/.test(text)){
+  proposals.scenario='community'
+  proposals.conditionMode='single_factor'
   proposals.paradigm='single_factor'
-  reasons.push('识别到条件对比意图 → 建议采用「单因素对照实验（2 组）」')
- }else if(/(探索|自发演化|基线观察|不加干预)/.test(text)){
+  reasons.push('识别到条件对比意图 → 推荐「动态社区演化」单因素对照结构')
+ }else if(/(探索|自发演化|基线观察|不加干预|舆论演化|极化)/.test(text)){
+  proposals.scenario='community'
+  proposals.conditionMode='single'
   proposals.paradigm='exploratory'
-  reasons.push('识别到开放演化观察意图 → 建议采用「探索性基线模拟（1 组）」')
+  reasons.push('识别到群体演化观察意图 → 推荐「动态社区演化」单一情境模拟')
  }
 
  // 3. Sample Size, Steps, Age Range, Timing
@@ -1016,7 +1109,8 @@ export function processAssistantTurn(rawText,proj,samplePools=[],isDemo=false){
 }
 
 export const FIELD_LABELS={
- topic:'研究议题',question:'研究问题',hypothesis:'工作假设',paradigm:'实验类型',manipulatedVariable:'实验操纵变量',
+ scenario:'实验场景',researchPurpose:'研究目的',conditionMode:'条件分组结构',allocationMode:'参与者分配方式',
+ topic:'研究议题',question:'研究问题',hypothesis:'工作假设',paradigm:'实验结构模板',manipulatedVariable:'实验操纵变量',
  cohortSource:'研究样本池',n_users:'样本规模',n_influencers:'意见领袖人数',
  age_min:'最小年龄',age_max:'最大年龄',assessment_target_only:'施测对象范围',
  follow_probability:'初始关注关系密度',n_friend_pairs:'初始互关好友对',enable_relation_updates:'动态关注演化',

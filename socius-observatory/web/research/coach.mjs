@@ -66,6 +66,9 @@ function guidance(s){
 }
 const name=k=>FIELD_LABELS[k]||k
 const show=v=>PARADIGMS.find(x=>x.id===v)?.name||({
+ individual:'独立刺激与反应',sequential:'连续信息接触',interaction:'受控社会互动',community:'动态社区演化',
+ single:'单一实验情境',single_factor:'单因素多水平',factorial:'多因素交叉设计',custom:'自定义条件组合',
+ parallel_twin:'同一数字人口的平行模拟',between:'组间设计',within:'组内设计',mixed:'混合设计',
  show_likes:'点赞数量可见性',intervention_post:'定时信息干预',none:'无外部操纵',
  pool_jiangxi:'公共事件脱敏样本',pool_cfps:'青年人口样本',
  job_likert_22:'就业与工作心态量表',dibao_likert_13:'公共议题主量表',
@@ -181,7 +184,7 @@ export function mountCoach(s,scroll=false){
  const inner=`${head}<div class="scroll" id="chatLog">
  <section class="coachGuide">${message(guidance(s))}</section>
  ${design?`<div class="row wrap coachModes">${['stepwise','full','manual'].map((m,i)=>btn('collabMode:'+m,['逐步建议','完整解析','独立手动'][i],'',p.collabMode===m?'active':'')).join('')}</div>
- <div class="row wrap" style="gap:6px;margin-top:4px">${DEMO_DIALOGUES.map((d,i)=>btn('runDemoDialogue:'+d.id,['点赞可见性示例','推荐与焦虑示例','通报时机示例'][i],'edit','link')).join('')}</div>`:''}
+ <div class="row wrap" style="gap:6px;margin-top:4px">${DEMO_DIALOGUES.map(d=>btn('runDemoDialogue:'+d.id,d.badge+'示例','edit','link')).join('')}</div>`:''}
  ${history.map(m=>`<article><small>${e(m.context)}</small><p class="human">${e(m.q)}</p>${message(m.reply)}${run?btn('writeInsight:'+h.log.indexOf(m),'改写为批注','edit','link'):''}</article>`).join('')}
  ${design?proposals(p):''}
  ${notes(s).map(n=>`<article><div class="spread"><small>研究批注 · ${e(n.context)}</small>${ib('deleteNote:'+n.id,'删除批注','x')}</div><p>${e(n.text)}</p></article>`).join('')}

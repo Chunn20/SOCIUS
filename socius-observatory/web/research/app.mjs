@@ -15,6 +15,9 @@ import {
  cloneCaseAsProject,migrateLegacyEntry,toStudioPreviewConfig,
  scaleBundle,compileCliEngineConfig,compilePythonConfig,buildResearchProtocolMd,renderRuntimeModal
 } from './projects.mjs'
+import {
+ FLOW_STAGE_LIBRARY,getScenarioMeta,defaultFlowForScenario,generateFactorialConditions
+} from './scenarios.mjs'
 import {samplesPage,computeBuilderResult} from './samples.mjs'
 import {analysis,exportRun} from './analytics.mjs'
 import {researchPage} from './research-page.mjs'
@@ -650,6 +653,205 @@ async function act(cmd){
    s.activeProject.provenance.paradigm='researcher'
    normalizeProject(s.activeProject);syncActiveProject();save();return render(false)
  }
+ case 'setScenario':{
+   const proj=normalizeProject(s.activeProject)
+   const sc=getScenarioMeta(v)
+   proj.scenario=sc.id
+   proj.provenance.scenario='researcher'
+   if(!proj.useCustomFlow)proj.customFlow=defaultFlowForScenario(sc.id)
+   Object.assign(proj,sc.defaults)
+   proj.temporal=proj.temporal||{}
+   proj.temporal.exposureType=sc.id==='individual'?'single':'multi_round'
+   if(sc.id==='individual'){proj.platformEnv.allowed_actions=[]}
+   else if(!(proj.platformEnv.allowed_actions||[]).length){proj.platformEnv.allowed_actions=[...ALL_PLATFORM_ACTIONS]}
+   syncActiveProject();save();return render(true)
+ }
+ case 'setPurpose':{
+   const proj=normalizeProject(s.activeProject)
+   proj.researchPurpose=proj.researchPurpose===v?'':v
+   syncActiveProject();save();return render(true)
+ }
+ case 'fillStudyIdea':{
+   const proj=normalizeProject(s.activeProject)
+   const idea=decodeURIComponent(v)
+   proj.researchIdea=`围绕「${idea}」设计可控数字媒介实验，比较不同实验条件下的参与者反应与结果差异。`
+   proj.topic=idea
+   syncActiveProject();save();toast('已填入研究构想示例，可继续编辑或由助手细化');return render(true)
+ }
+ case 'ideaToCoach':{
+   const proj=normalizeProject(s.activeProject)
+   const txt=(proj.researchIdea||proj.topic||'').trim()
+   s.coachOpen=true;render(true)
+   if(txt){
+     coachAction(s,'ask',txt,{toast,render,commit:()=>{syncActiveProject();save()}})
+   }else{
+     toast('请先在上方输入研究构想，或直接在助手中点击示范对话')
+   }
+   return
+ }
+ case 'quickPreset':{
+   const proj=normalizeProject(s.activeProject)
+   if(v==='news_credibility'){
+     proj.title='新闻事实核查标签与可信度判断实验'
+     proj.researchIdea='比较无标签、事实核查提示与 AI 生成标注对读者新闻可信度判断与分享意愿的影响（独立刺激，无需社交网络）。'
+     proj.topic='新闻可信度判断与信息标签效应'
+     proj.researchPurpose='test_mechanism'
+     proj.scenario='individual'
+     proj.useCustomFlow=false
+     proj.customFlow=defaultFlowForScenario('individual')
+     proj.paradigm='single_factor'
+     proj.conditionMode='single_factor'
+     proj.allocationMode='parallel_twin'
+     proj.factors=[{id:'fac_lbl',name:'信息核查与来源标签',levels:['无标签对照','附事实核查提示','附 AI 辅助生成标注']}]
+     proj.conditions=generateFactorialConditions(proj.factors,[])
+     proj.temporal={exposureType:'single',hasBaseline:true,hasImmediate:true,hasDelayed:false,repeatedMeasure:false}
+     Object.assign(proj,getScenarioMeta('individual').defaults)
+     toast('已套用「独立刺激 · 新闻可信度判断」起点模板')
+   }else if(v==='likes_visibility'){
+     proj.title='点赞数量可见性与信息转发意愿实验'
+     proj.researchIdea='在受控社交媒体信息流中，比较显示点赞数量与隐藏点赞数量对用户转发未经证实信息意愿的影响。'
+     proj.topic='点赞数量可见性与社会线索影响'
+     proj.researchPurpose='compare_intervention'
+     proj.scenario='sequential'
+     proj.useCustomFlow=false
+     proj.customFlow=defaultFlowForScenario('sequential')
+     proj.paradigm='platform_cue'
+     proj.manipulatedVariable='show_likes'
+     proj.conditionMode='single_factor'
+     proj.allocationMode='parallel_twin'
+     proj.factors=[{id:'fac_likes',name:'点赞数量可见性',levels:['显示点赞数量','隐藏点赞数量']}]
+     proj.conditions=[
+       {id:'cond_1',label:'显示点赞数量',factorValues:{'点赞数量可见性':'显示点赞数量'},enabled:true,stimulus:'界面与模型输入均展示点赞数量',injectStep:null,overrides:{show_likes:true}},
+       {id:'cond_2',label:'隐藏点赞数量',factorValues:{'点赞数量可见性':'隐藏点赞数量'},enabled:true,stimulus:'界面与模型输入均隐藏点赞数量（内部推荐排序保持一致）',injectStep:null,overrides:{show_likes:false}}
+     ]
+     proj.temporal={exposureType:'multi_round',hasBaseline:true,hasImmediate:true,hasDelayed:false,repeatedMeasure:true}
+     Object.assign(proj,getScenarioMeta('sequential').defaults)
+     toast('已套用「连续信息接触 · 点赞数量可见性」起点模板')
+   }
+   normalizeProject(proj);syncActiveProject();save();return render(true)
+ }
+ case 'toggleCustomFlow':{
+   const proj=normalizeProject(s.activeProject)
+   proj.useCustomFlow=!proj.useCustomFlow
+   if(!proj.customFlow?.length)proj.customFlow=defaultFlowForScenario(proj.scenario)
+   syncActiveProject();save();return render(true)
+ }
+ case 'flowAdd':{
+   const proj=normalizeProject(s.activeProject)
+   const tpl=FLOW_STAGE_LIBRARY.find(x=>x.type===v)
+   if(!tpl)return
+   proj.useCustomFlow=true
+   proj.customFlow=proj.customFlow||defaultFlowForScenario(proj.scenario)
+   proj.customFlow.push({id:'f_'+Date.now().toString(36),...tpl})
+   syncActiveProject();save();return render(true)
+ }
+ case 'flowDel':{
+   const proj=normalizeProject(s.activeProject)
+   const idx=Number(v)
+   if(proj.customFlow?.length>1&&idx>=0&&idx<proj.customFlow.length){
+     proj.customFlow.splice(idx,1)
+     syncActiveProject();save();return render(true)
+   }
+   return
+ }
+ case 'flowMove':{
+   const [iStr,dStr]=v.split(':')
+   const idx=Number(iStr),dir=Number(dStr)
+   const proj=normalizeProject(s.activeProject)
+   const target=idx+dir
+   if(proj.customFlow&&target>=0&&target<proj.customFlow.length){
+     const [item]=proj.customFlow.splice(idx,1)
+     proj.customFlow.splice(target,0,item)
+     syncActiveProject();save();return render(true)
+   }
+   return
+ }
+ case 'resetFlow':{
+   const proj=normalizeProject(s.activeProject)
+   proj.customFlow=defaultFlowForScenario(proj.scenario)
+   syncActiveProject();save();toast('已恢复当前场景默认流程');return render(true)
+ }
+ case 'setCondMode':{
+   const proj=normalizeProject(s.activeProject)
+   proj.conditionMode=v
+   proj.provenance.conditionMode='researcher'
+   if(v==='single'){
+     proj.factors=[]
+     proj.conditions=[{id:'cond_1',label:'单一实验情境',factorValues:{},enabled:true,stimulus:'',injectStep:null,overrides:{}}]
+   }else if(v==='single_factor'){
+     if(!proj.factors?.length)proj.factors=[{id:'fac_1',name:'核心自变量',levels:['对照组','实验组']}]
+     else proj.factors=[proj.factors[0]]
+     proj.conditions=generateFactorialConditions(proj.factors,proj.conditions)
+   }else if(v==='factorial'){
+     if(!proj.factors?.length)proj.factors=[{id:'fac_1',name:'因素 A',levels:['水平 A1','水平 A2']},{id:'fac_2',name:'因素 B',levels:['水平 B1','水平 B2']}]
+     else if(proj.factors.length===1)proj.factors.push({id:'fac_2',name:'因素 B',levels:['水平 B1','水平 B2']})
+     proj.conditions=generateFactorialConditions(proj.factors,proj.conditions)
+   }
+   syncActiveProject();save();return render(true)
+ }
+ case 'addFactor':{
+   const proj=normalizeProject(s.activeProject)
+   proj.factors=proj.factors||[]
+   if(proj.factors.length>=4)return toast('单次交叉建议不超过 4 个因素')
+   const n=proj.factors.length+1
+   proj.factors.push({id:'fac_'+Date.now().toString(36),name:`因素 ${String.fromCharCode(64+n)}`,levels:['水平 1','水平 2']})
+   proj.conditions=generateFactorialConditions(proj.factors,proj.conditions)
+   syncActiveProject();save();return render(true)
+ }
+ case 'delFactor':{
+   const proj=normalizeProject(s.activeProject)
+   const fi=Number(v)
+   if(proj.factors?.length>1){
+     proj.factors.splice(fi,1)
+     proj.conditions=generateFactorialConditions(proj.factors,proj.conditions)
+     syncActiveProject();save();return render(true)
+   }
+   return
+ }
+ case 'addLevel':{
+   const proj=normalizeProject(s.activeProject)
+   const fi=Number(v)
+   if(proj.factors?.[fi]){
+     const k=proj.factors[fi].levels.length+1
+     proj.factors[fi].levels.push(`水平 ${k}`)
+     proj.conditions=generateFactorialConditions(proj.factors,proj.conditions)
+     syncActiveProject();save();return render(true)
+   }
+   return
+ }
+ case 'delLevel':{
+   const [fiS,liS]=v.split(':')
+   const fi=Number(fiS),li=Number(liS)
+   const proj=normalizeProject(s.activeProject)
+   if(proj.factors?.[fi]?.levels?.length>2){
+     proj.factors[fi].levels.splice(li,1)
+     proj.conditions=generateFactorialConditions(proj.factors,proj.conditions)
+     syncActiveProject();save();return render(true)
+   }
+   return
+ }
+ case 'addCustomCond':{
+   const proj=normalizeProject(s.activeProject)
+   proj.conditions=proj.conditions||[]
+   const k=proj.conditions.length+1
+   proj.conditions.push({id:'cond_'+Date.now().toString(36)+'_'+k,label:`自定义条件 ${k}`,factorValues:{},enabled:true,stimulus:'',injectStep:null,overrides:{}})
+   syncActiveProject();save();return render(true)
+ }
+ case 'delCond':{
+   const proj=normalizeProject(s.activeProject)
+   const ci=Number(v)
+   if(proj.conditions?.length>1){
+     proj.conditions.splice(ci,1)
+     syncActiveProject();save();return render(true)
+   }
+   return
+ }
+ case 'setAllocMode':{
+   const proj=normalizeProject(s.activeProject)
+   proj.allocationMode=v
+   proj.provenance.allocationMode='researcher'
+   syncActiveProject();save();return render(true)
+ }
  case 'setCohortSrc':{
    s.activeProject.cohortSource=v
    s.activeProject.provenance.cohortSource='researcher'
@@ -1109,10 +1311,53 @@ document.addEventListener('input',ev=>{
    if(parsed.length)proj.harness.seeds=parsed
    syncActiveProject();save();return
  }
+ if(x.dataset.intCfg&&!ev.isComposing){
+   const proj=normalizeProject(s.activeProject)
+   proj.interactionConfig=proj.interactionConfig||{}
+   proj.interactionConfig[x.dataset.intCfg]=x.type==='number'?Math.max(1,+x.value||2):x.value
+   syncActiveProject();save();return
+ }
+ if(x.dataset.facName!=null&&!ev.isComposing){
+   const proj=normalizeProject(s.activeProject)
+   const fi=Number(x.dataset.facName)
+   if(proj.factors?.[fi]){
+     proj.factors[fi].name=x.value
+     syncActiveProject();save()
+   }
+   return
+ }
+ if(x.dataset.facLevel!=null&&!ev.isComposing){
+   const proj=normalizeProject(s.activeProject)
+   const [fi,li]=x.dataset.facLevel.split(':').map(Number)
+   if(proj.factors?.[fi]?.levels){
+     proj.factors[fi].levels[li]=x.value
+     syncActiveProject();save()
+   }
+   return
+ }
+ if(x.dataset.condLabel!=null&&!ev.isComposing){
+   const proj=normalizeProject(s.activeProject)
+   const ci=Number(x.dataset.condLabel)
+   if(proj.conditions?.[ci]){proj.conditions[ci].label=x.value;syncActiveProject();save()}
+   return
+ }
+ if(x.dataset.condStep!=null&&!ev.isComposing){
+   const proj=normalizeProject(s.activeProject)
+   const ci=Number(x.dataset.condStep)
+   if(proj.conditions?.[ci]){proj.conditions[ci].injectStep=x.value===''?null:Math.max(0,+x.value);syncActiveProject();save()}
+   return
+ }
+ if(x.dataset.condStim!=null&&!ev.isComposing){
+   const proj=normalizeProject(s.activeProject)
+   const ci=Number(x.dataset.condStim)
+   if(proj.conditions?.[ci]){proj.conditions[ci].stimulus=x.value;syncActiveProject();save()}
+   return
+ }
  if(x.dataset.proj&&!ev.isComposing&&x.tagName!=='SELECT'){
    const key=x.dataset.proj
    const val=(x.type==='number'||x.type==='range')?(x.value===''?'':+x.value):x.value
    s.activeProject[key]=val
+   if(key==='researchIdea'&&!s.activeProject.topic)s.activeProject.topic=String(val).slice(0,80)
    s.activeProject.provenance[key]='researcher'
    s.visionBackendCache=null
    syncActiveProject();save()
@@ -1138,6 +1383,31 @@ document.addEventListener('change',async ev=>{
      s.externalBenchmark=parseBenchmarkFile(file.name,await file.text())
      toast('已载入外部实证基线：'+file.name+'（'+s.externalBenchmark.rows.length+' 行）')
      return render(true)
+   }
+   if(x.dataset.facName!=null||x.dataset.facLevel!=null){
+     const proj=normalizeProject(s.activeProject)
+     proj.conditions=generateFactorialConditions(proj.factors,proj.conditions)
+     syncActiveProject();save();return render(true)
+   }
+   if(x.dataset.condToggle!=null){
+     const proj=normalizeProject(s.activeProject)
+     const ci=Number(x.dataset.condToggle)
+     if(proj.conditions?.[ci]){
+       proj.conditions[ci].enabled=x.checked
+       syncActiveProject();save();return render(true)
+     }
+   }
+   if(x.dataset.temporal){
+     const proj=normalizeProject(s.activeProject)
+     proj.temporal=proj.temporal||{}
+     proj.temporal[x.dataset.temporal]=x.value
+     syncActiveProject();save();return render(true)
+   }
+   if(x.dataset.temporalChk){
+     const proj=normalizeProject(s.activeProject)
+     proj.temporal=proj.temporal||{}
+     proj.temporal[x.dataset.temporalChk]=x.checked
+     syncActiveProject();save();return render(true)
    }
    if(x.dataset.cue){
      const proj=normalizeProject(s.activeProject)

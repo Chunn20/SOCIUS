@@ -306,3 +306,151 @@ dialog:has(.avRoot){width:min(1120px,96vw);max-height:92vh}
 @media(max-width:720px){
  .plFields3,.cueSwitchGrid,.rankModeGrid,.avAuditGrid,.valDimGrid,.rvModGrid,.plAlignCard .alignList,.plAlignDetails .alignList{grid-template-columns:1fr}
 }
+
+
+/* ==========================================================================
+   STEP 1: RESEARCH IDEA & EXPERIMENTAL SCENARIO STUDIO (Light Instrument UI)
+   ========================================================================== */
+.ideaBand{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:18px}
+.ideaLabel{font-size:13.5px;font-weight:600;color:var(--ink)}
+.ideaInput{width:100%;border:1px solid #D6DBE8;border-radius:6px;padding:10px 12px;font-size:13.5px;line-height:1.55;background:#FCFDFE;resize:vertical}
+.ideaInput:focus{outline:none;border-color:var(--brand);background:#fff}
+.ideaMetaRow{margin-top:10px;gap:10px;padding-top:10px;border-top:1px solid #EEF1F7}
+.ideaMicroLbl{font-size:12px;color:var(--dim)}
+.purposeChip{border:1px solid #D9DFEC;background:#FAFBFD;color:var(--ink);font-size:12px;padding:4px 10px;border-radius:999px;cursor:pointer;transition:all .15s}
+.purposeChip:hover{border-color:var(--brand);color:var(--brand)}
+.purposeChip.on{background:#EEF2FF;border-color:var(--brand);color:var(--brand);font-weight:600}
+.ideaTheoryDetails{margin-top:10px}
+
+.scenarioStudio{margin-bottom:14px}
+.scStrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:1180px){.scStrip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.scStrip{grid-template-columns:1fr}}
+
+.scTile{display:flex;flex-direction:column;text-align:left;background:#fff;border:1px solid #DCE1EE;border-radius:8px;padding:10px;cursor:pointer;transition:border-color .16s,box-shadow .16s,transform .16s}
+.scTile:hover{border-color:#93A8EE;transform:translateY(-1px);box-shadow:0 4px 14px rgba(15,23,42,.05)}
+.scTile.on{border-color:var(--brand);box-shadow:0 0 0 2px rgba(50,84,209,.12);background:#FCFDFE}
+.scVisualWrap{border-radius:6px;overflow:hidden;border:1px solid #EDF0F7;background:#F8FAFC;margin-bottom:10px}
+.scSvg{display:block;width:100%;height:auto}
+.scTileBody{display:flex;flex-direction:column;gap:3px;padding:0 2px}
+.scTitleRow{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--ink)}
+.scCode{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;background:#EEF2FF;color:var(--brand);font-size:11px;font-weight:700;font-style:normal}
+.scTile.on .scCode{background:var(--brand);color:#fff}
+.scSelectedDot{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:999px;background:var(--brand);color:#fff}
+.scSelectedDot svg{width:11px;height:11px}
+.scEn{font-size:10.5px;color:#767887;letter-spacing:.2px}
+.scTagline{margin:4px 0 0;font-size:12px;line-height:1.48;color:#475569}
+
+/* SVG Mechanism Animations (subtle idle cadence, heightened on hover/active) */
+@keyframes scDash{to{stroke-dashoffset:-18}}
+@keyframes scDashRev{to{stroke-dashoffset:18}}
+@keyframes scDrop{0%,100%{transform:translateY(0);opacity:.85}45%{transform:translateY(4px);opacity:1}}
+@keyframes scPop{0%,25%,100%{opacity:.55;transform:scale(.96)}60%{opacity:1;transform:scale(1)}}
+@keyframes scSlideR{0%,100%{transform:translateX(0);opacity:.72}50%{transform:translateX(14px);opacity:1}}
+@keyframes scSlideL{0%,100%{transform:translateX(0);opacity:.72}50%{transform:translateX(-14px);opacity:1}}
+@keyframes scRipple{0%{transform:scale(.75);opacity:.55}100%{transform:scale(1.38);opacity:0}}
+@keyframes scPulseNode{0%,100%{opacity:.78}50%{opacity:1}}
+@keyframes scFeedFocus{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+
+.scFlowDash{animation:scDash 2.6s linear infinite}
+.scFlowDashRev{animation:scDashRev 2.6s linear infinite}
+.scTile:hover .scFlowDash,.scTile.on .scFlowDash{animation-duration:1.3s}
+.scTile:hover .scFlowDashRev,.scTile.on .scFlowDashRev{animation-duration:1.3s}
+
+.scStimDrop{animation:scDrop 3s ease-in-out infinite;animation-delay:var(--d,0s)}
+.scRespPop{transform-box:fill-box;transform-origin:center;animation:scPop 3s ease-in-out infinite;animation-delay:var(--d,0s)}
+.scCard2{animation:scFeedFocus 2.8s ease-in-out infinite}
+.scTile:hover .scCard2,.scTile.on .scCard2{animation-duration:1.6s}
+.scMsgRight{animation:scSlideR 2.8s ease-in-out infinite}
+.scMsgLeft{animation:scSlideL 2.8s ease-in-out infinite;animation-delay:1.4s}
+.scRipple1,.scRipple2{transform-box:fill-box;transform-origin:center;animation:scRipple 3.2s ease-out infinite}
+.scRipple2{animation-delay:1.6s}
+.scNetNode{animation:scPulseNode 2.4s ease-in-out infinite;animation-delay:var(--d,0s)}
+
+@media (prefers-reduced-motion:reduce){
+ .scFlowDash,.scFlowDashRev,.scStimDrop,.scRespPop,.scCard2,.scMsgRight,.scMsgLeft,.scRipple1,.scRipple2,.scNetNode{animation:none!important}
+}
+
+/* Selected Scenario Inspector & Flow Pipeline */
+.scDetailPanel{margin-top:12px;background:#fff;border:1px solid #DCE1EE;border-radius:8px;padding:16px 18px}
+.scDetailTitle{font-size:14.5px;color:var(--ink)}
+.scCapPill{font-size:11.5px;padding:2px 9px;border-radius:999px;border:1px solid transparent}
+.scCapPill.backend_verified{background:#ECFDF5;color:#15803D;border-color:#BBF7D0}
+.scCapPill.backend_partial{background:#EEF2FF;color:#3254D1;border-color:#C7D2FE}
+.scCapPill.design_and_preview{background:#F8FAFC;color:#475569;border-color:#CBD5E1}
+.scTypicalRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.scStudyBtn{border:1px solid #E2E6F0;background:#FAFBFD;color:#334155;font-size:12px;padding:3px 9px;border-radius:4px;cursor:pointer}
+.scStudyBtn:hover{border-color:var(--brand);color:var(--brand);background:#EEF2FF}
+
+.scModuleMatrix{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid #EEF1F7}
+@media (max-width:780px){.scModuleMatrix{grid-template-columns:1fr}}
+.scModHead{display:block;font-size:11.5px;color:var(--dim);margin-bottom:6px;font-weight:600}
+.scModList{display:flex;flex-wrap:wrap;gap:6px}
+.scModChip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 8px;border-radius:4px}
+.scModChip svg{width:12px;height:12px}
+.scModChip.on{background:#F0F4FF;color:#1E3A8A;border:1px solid #D4DFFA}
+.scModChip.off{background:#F8FAFC;color:#64748B;border:1px dashed #CBD5E1;text-decoration:line-through;text-decoration-color:#CBD5E1}
+
+.scFlowBox{margin-top:14px;padding:12px 14px;background:#FAFBFD;border:1px solid #E6EAF4;border-radius:6px}
+.scFlowTrack{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+.scFlowNode{flex:1 1 190px;min-width:176px;background:#fff;border:1px solid #DCE1EE;border-radius:6px;padding:9px 11px;display:flex;flex-direction:column;gap:5px}
+.scFlowNodeTop{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12.5px}
+.scFlowNodeTop b{white-space:nowrap}
+.scFlowIdx{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:999px;background:#EEF2FF;color:var(--brand);font-size:10.5px;font-weight:700;flex:none}
+.scFlowNode small{font-size:11.5px;color:var(--dim);line-height:1.4}
+.scFlowOps{margin-left:auto;display:inline-flex;gap:2px}
+.scFlowOps button{border:1px solid #E2E6F0;background:#fff;color:#475569;font-size:11px;width:20px;height:20px;border-radius:4px;cursor:pointer;padding:0;line-height:1}
+.scFlowOps button:hover{border-color:var(--brand);color:var(--brand)}
+.scFlowArrow{align-self:center;color:#94A3B8;font-weight:600}
+.scFlowAddBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;padding-top:10px;border-top:1px dashed #DCE1EE}
+.scAddStageBtn{border:1px solid #D4DFFA;background:#fff;color:var(--brand);font-size:12px;padding:3px 9px;border-radius:4px;cursor:pointer}
+.scAddStageBtn:hover{background:#EEF2FF}
+
+/* ==========================================================================
+   STEP 4: DECOUPLED CONDITIONS MATRIX, FACTORS & ALLOCATION
+   ========================================================================== */
+.condSection{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.condModeStrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+@media (max-width:960px){.condModeStrip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.condModeBtn{text-align:left;background:#FAFBFD;border:1px solid #DCE1EE;border-radius:6px;padding:9px 11px;cursor:pointer;display:flex;flex-direction:column;gap:3px}
+.condModeBtn b{font-size:13px;color:var(--ink)}
+.condModeBtn small{font-size:11.5px;color:var(--dim);line-height:1.4}
+.condModeBtn.on{background:#EEF2FF;border-color:var(--brand)}
+.condModeBtn.on b{color:var(--brand)}
+
+.factorBuilder{margin:10px 0 14px;padding:12px;background:#FAFBFD;border:1px solid #E5E9F3;border-radius:6px}
+.factorList{display:flex;flex-direction:column;gap:10px}
+.factorCard{background:#fff;border:1px solid #DCE1EE;border-radius:6px;padding:10px 12px}
+.levelChips{display:flex;flex-wrap:wrap;gap:6px}
+.levelChip{display:inline-flex;align-items:center;border:1px solid #D4DFFA;background:#F8FAFF;border-radius:4px;padding:2px 4px 2px 6px;gap:4px}
+.levelChip input{border:none;background:transparent;font-size:12.5px;width:110px;padding:3px 2px;color:var(--ink)}
+.levelChip input:focus{outline:none}
+.levelChip button{border:none;background:transparent;color:#64748B;cursor:pointer;font-size:13px;padding:0 4px}
+.levelChip button:hover{color:#DC2626}
+
+.condMatrixBox{margin-top:10px}
+.condTable{width:100%;border-collapse:collapse;font-size:12.5px}
+.condTable th,.condTable td{padding:7px 8px;border-bottom:1px solid #EDF0F7;text-align:left;vertical-align:middle}
+.condTable th{font-size:11.5px;color:var(--dim);background:#FAFBFD}
+.condTable tr.condDisabled{opacity:.48}
+.condInlineInput{width:100%;border:1px solid #E2E6F0;border-radius:4px;padding:4px 7px;font-size:12.5px;background:#fff}
+.condInlineInput:focus{outline:none;border-color:var(--brand)}
+
+.allocGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+@media (max-width:780px){.allocGrid{grid-template-columns:1fr}}
+.allocCard{text-align:left;background:#FAFBFD;border:1px solid #DCE1EE;border-radius:6px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.allocCard b{font-size:13px;color:var(--ink)}
+.allocCard small{font-size:11.5px;color:var(--dim);line-height:1.45}
+.allocCard.on{background:#EEF2FF;border-color:var(--brand)}
+.allocCard.on b{color:var(--brand)}
+.allocTag{font-size:11px;padding:1px 7px;border-radius:999px;background:#fff;border:1px solid #D4DFFA;color:var(--brand)}
+
+/* Dynamic Right-Pane Blueprint Chain */
+.bpChainCard{display:flex;flex-direction:column;gap:6px;padding:10px 12px}
+.bpChainRow{display:flex;justify-content:space-between;gap:8px;font-size:12px;border-bottom:1px dashed #EEF1F7;padding-bottom:5px}
+.bpChainRow:last-child{border-bottom:none;padding-bottom:0}
+.bpChainKey{color:var(--dim);flex:none}
+.bpChainVal{color:var(--ink);font-weight:500;text-align:right}
+.bpCondPills{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.bpCondChip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:3px 7px;border-radius:4px;background:#F4F6FB;border:1px solid #E2E6F0;color:#334155}
+.bpCondChip b{color:var(--brand);font-family:JetBrains Mono,monospace;font-size:10.5px}

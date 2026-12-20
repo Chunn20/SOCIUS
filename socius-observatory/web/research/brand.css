@@ -1,63 +1,224 @@
-.brand{color:#F5F5F7;background:#0E0E10;min-height:100dvh;position:relative}
+/* ==========================================================================
+   SOCIUS Brand Landing Page — Final Editorial Visual Polish
+   5 Core Scenes · Seamless Left Negative Space · Pure Charcoal Closing
+   ========================================================================== */
+
+.brand{
+ --font-brand:'Manrope','Space Grotesk','Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+ --font-serif-en:'Instrument Serif','Cormorant Garamond',Georgia,'Times New Roman',serif;
+ --font-serif-zh:'Noto Serif SC','Source Han Serif SC','Songti SC','STSong',Georgia,serif;
+ --font-sans-zh:'PingFang SC','Noto Sans SC','Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+ color:#F6F7FA;
+ background:#0C0D11;
+ min-height:100dvh;
+ position:relative;
+ overflow-x:clip;
+ font-family:var(--font-sans-zh);
+ scroll-padding-top:84px;
+}
+
 .sandbox3d{position:fixed;inset:0;width:100vw;height:100dvh;z-index:0}
 .sandbox3d canvas{display:block;width:100%;height:100%}
-.sandbox3d.fallbackBg{background:#0E0E10;overflow:hidden}
+.sandbox3d.fallbackBg{background:#0C0D11;overflow:hidden}
 .fallbackScene{display:block;width:100%;height:100%;opacity:.92}
-.fallbackTag{position:fixed;right:24px;bottom:56px;z-index:2;font:11px/1.4 var(--mono);color:#8C96AD;background:rgba(14,14,16,.72);border:1px solid rgba(245,245,247,.12);padding:4px 10px;border-radius:3px;pointer-events:none}
-/* Scrim strictly restricted to left copy edge so the colorful 3D diorama stays bright and unobstructed */
-.brandScrim{position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(14,14,16,.84) 0%,rgba(14,14,16,.44) 26%,rgba(14,14,16,0) 46%)}
 
-.brandInner{width:min(1240px,90vw);margin:0 auto}
-.brandHeader{position:fixed;top:0;left:0;right:0;z-index:20;padding:20px 0;background:rgba(14,14,16,.66);backdrop-filter:blur(10px);border-bottom:1px solid rgba(245,245,247,.08)}
-.brandNav{gap:28px}.brandNav a{font-size:13px;color:#95959F;transition:color .15s}.brandNav a:hover{color:#F5F5F7}
-.navCta{font-size:13px;font-weight:500;padding:7px 16px;border-radius:2px;background:transparent;border:1px solid rgba(141,171,255,.45);color:#D8E7FF;transition:background .15s,border-color .15s}
-.navCta:hover{background:rgba(141,171,255,.12);border-color:#8DABFF;color:#F5F5F7}
+/* Wide, seamless left-to-right charcoal gradient for effortless reading contrast with zero visible edge */
+.brandScrim{
+ position:fixed;inset:0;z-index:1;pointer-events:none;
+ background:linear-gradient(90deg,#0C0D11 0%,rgba(12,13,17,.94) 24%,rgba(12,13,17,.74) 38%,rgba(12,13,17,.22) 52%,rgba(12,13,17,0) 66%);
+ transition:opacity .55s ease;
+}
+.brand.inWideStage .brandScrim{opacity:.05}
+.brand.inPureClosing .brandScrim{opacity:0}
 
-/* Full-screen continuous 4-act scroll narrative */
-.brandChapters{position:relative;z-index:5;pointer-events:none;padding-top:70px}
-.chapter{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:64px 0;position:relative}
-.act1{min-height:calc(100dvh - 70px);padding:24px 0 48px}
-.heroCopy{max-width:485px;pointer-events:auto;animation:appear .55s ease-out}
+.brandInner{width:min(1260px,88vw);margin:0 auto}
 
-.brand .eyebrow{color:#8DABFF;font:500 12px 'Space Grotesk','Inter',sans-serif;letter-spacing:.16em;text-transform:uppercase;margin:0 0 18px}
-.sociusMark{font-family:'Space Grotesk','Inter',-apple-system,sans-serif;font-size:clamp(64px,6.8vw,104px);font-weight:500;letter-spacing:.08em;line-height:.98;margin:0 0 20px;color:#F5F5F7}
-.brand .act1 h2{font-size:clamp(21px,1.9vw,26px);font-weight:500;letter-spacing:.04em;margin:0 0 12px;color:#F5F5F7;line-height:1.35}
-.tagline{font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:clamp(26px,2.4vw,35px);font-weight:400;letter-spacing:.01em;color:#D8E7FF;margin:0 0 24px;line-height:1.2}
-.tagline em{font-style:italic;color:#B6A1E9}
-.heroLead{color:#95959F;font-size:15px;line-height:1.88;margin:0 0 36px;max-width:445px}
+/* Clean, Quiet Editorial Navigation */
+.brandHeader{position:fixed;top:0;left:0;right:0;z-index:20;padding:18px 0;background:rgba(12,13,17,.72);backdrop-filter:blur(12px);border-bottom:1px solid rgba(246,247,250,.06)}
+.brandHeader .logo{color:#F6F7FA}
+.brandNav{gap:30px;align-items:center}
+.brandNav a{font-size:13.5px;color:#A8ACBA;letter-spacing:.02em;transition:color .16s}
+.brandNav a:hover{color:#F6F7FA}
+.navCta{font-size:13.5px;font-weight:500;padding:7px 16px;border-radius:3px;background:transparent;border:1px solid rgba(154,180,255,.4);color:#DCE6FF;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
+.navCta:hover{background:rgba(154,180,255,.12);border-color:#9AB4FF;color:#FFF}
+
+/* 5-Scene Continuous Scroll Spine */
+.brandChapters{position:relative;z-index:5;pointer-events:none;padding-top:76px}
+.chapter{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:96px 0 72px;position:relative;scroll-margin-top:76px}
+
+/* SCENE 1: HERO */
+.actHero{min-height:calc(100dvh - 76px);padding:24px 0 64px}
+.heroCopy{max-width:460px;pointer-events:auto;animation:appear .65s ease-out}
+
+.sociusMark{font-family:var(--font-brand);font-size:clamp(60px,6.2vw,92px);font-weight:500;letter-spacing:.08em;line-height:.96;margin:0 0 12px;color:#F7F8FB}
+.brandSubEn{font-family:var(--font-brand);font-size:14px;font-weight:400;letter-spacing:.035em;color:#9BA1B5;margin:0 0 10px}
+.heroZh{font-family:var(--font-sans-zh);font-size:clamp(18px,1.55vw,22px);font-weight:400;letter-spacing:.08em;color:#E0E3ED;margin:0 0 28px;line-height:1.45}
+
+/* Strict 2-Line Semantic Brand Claim: One society. / Many possibilities. */
+.tagline{font-family:var(--font-serif-en);margin:0 0 28px;line-height:1.12;letter-spacing:.005em}
+.tagline .tl1{display:block;white-space:nowrap;font-style:normal;font-weight:400;font-size:clamp(30px,2.75vw,42px);color:#F7F8FB}
+.tagline .tl2{display:block;white-space:nowrap;font-style:italic;font-weight:400;font-size:clamp(33px,3.1vw,47px);color:#B8A4EC;margin-top:2px}
+
+.heroLead{color:#C6CAD6;font-size:clamp(16px,1.2vw,18px);line-height:1.78;margin:0 0 38px;max-width:420px;text-wrap:pretty}
 .heroActions{gap:16px}
-.ctaPrimary{pointer-events:auto;padding:12px 28px;border-radius:2px;background:#F5F5F7;color:#0E0E10;font-size:14px;font-weight:600;letter-spacing:.02em;transition:background .15s}
-.ctaPrimary:hover{background:#D8E7FF}
-.ctaGhost{pointer-events:auto;padding:12px 24px;border-radius:2px;background:rgba(27,27,32,.68);border:1px solid rgba(245,245,247,.2);color:#F5F5F7;font-size:14px;font-weight:500;transition:border-color .15s,background .15s}
-.ctaGhost:hover{border-color:#8DABFF;background:#1B1B20}
 
-.scrollCue{display:flex;flex-direction:column;align-items:center;gap:10px;position:absolute;bottom:26px;left:50%;transform:translateX(-50%);color:#95959F;font:500 10px 'JetBrains Mono',var(--mono);letter-spacing:.22em}
-.scrollCue i{display:block;width:1px;height:30px;background:#8DABFF;opacity:.65;animation:drop 2.2s ease-in-out infinite}
-@keyframes drop{0%,100%{transform:scaleY(.45);opacity:.35;transform-origin:top}50%{transform:scaleY(1);opacity:.9;transform-origin:top}}
+.ctaPrimary{pointer-events:auto;padding:13px 30px;border-radius:3px;background:#F6F7FA;color:#0C0D11;font-size:15px;font-weight:500;letter-spacing:.02em;cursor:pointer;border:1px solid #F6F7FA;transition:background .16s,border-color .16s}
+.ctaPrimary:hover{background:#DCE6FF;border-color:#DCE6FF}
+.ctaGhost{pointer-events:auto;padding:13px 26px;border-radius:3px;background:rgba(18,20,27,.7);border:1px solid rgba(246,247,250,.22);color:#F6F7FA;font-size:15px;font-weight:400;cursor:pointer;transition:border-color .16s,background .16s}
+.ctaGhost:hover{border-color:#9AB4FF;background:rgba(24,27,36,.88)}
 
-/* Pure poetic act statements — clean high-contrast typography floating directly over 3D scene */
-.alignLeft .brandInner{display:flex;justify-content:flex-start}
-.alignRight .brandInner{display:flex;justify-content:flex-end}
-.poeticLine{font-size:clamp(34px,3.8vw,54px);font-weight:600;letter-spacing:.03em;line-height:1.32;color:#FFFFFF;max-width:680px;margin:0;text-shadow:0 2px 18px rgba(14,14,16,.96),0 0 42px rgba(14,14,16,.85)}
-.act3Wrap{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:14px}
-.quietCue{font-size:14px;color:#D8E7FF;letter-spacing:.06em;margin:0;text-shadow:0 2px 14px rgba(14,14,16,.95)}
+.scrollCue{display:flex;flex-direction:column;align-items:center;gap:10px;position:absolute;bottom:24px;left:50%;transform:translateX(-50%);color:#8C91A3;font:400 10px var(--mono);letter-spacing:.22em}
+.scrollCue i{display:block;width:1px;height:26px;background:#9AB4FF;opacity:.58;animation:drop 2.5s ease-in-out infinite}
+@keyframes drop{0%,100%{transform:scaleY(.35);opacity:.28;transform-origin:top}50%{transform:scaleY(1);opacity:.85;transform-origin:top}}
 
-.actClosing{min-height:92dvh;justify-content:flex-end;padding-bottom:12vh}
-.closingInner{display:flex;flex-direction:column;align-items:center;text-align:center;gap:28px}
+/* SCENES 2 & 3: EDITORIAL LEFT-ANCHORED NARRATIVE (35-40% clean negative space on left) */
+.actNarrative{min-height:105dvh}
+.actCopy{max-width:440px;pointer-events:auto}
+.actTitle{
+ font-family:var(--font-serif-zh);
+ font-size:clamp(46px,4.8vw,68px);
+ font-weight:500;
+ letter-spacing:.05em;
+ line-height:1.18;
+ color:#F7F8FB;
+ margin:0 0 12px;
+}
+.actEn{
+ font-family:var(--font-serif-en);
+ font-style:italic;
+ font-size:clamp(24px,2.3vw,32px);
+ font-weight:400;
+ letter-spacing:.01em;
+ color:#B8A4EC;
+ margin:0 0 26px;
+ line-height:1.25;
+}
+.actLead{
+ font-size:clamp(17px,1.35vw,19.5px);
+ line-height:1.75;
+ color:#C8CCD8;
+ margin:0 0 30px;
+ text-wrap:pretty;
+}
 
-/* Minimalist right progress ticks & concise boundary note */
-.sandboxRail{position:fixed;right:24px;bottom:24px;z-index:20;display:flex;flex-direction:column;align-items:flex-end;gap:14px;pointer-events:none}
-.railTicks{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
-.rTick{width:10px;height:1px;background:#95959F;opacity:.45;transition:all .25s}.rTick.on{width:24px;height:2px;background:#8DABFF;opacity:1}
-.boundaryNote{font-size:11px;color:#95959F;opacity:.7;letter-spacing:.02em}
+.actLinks{display:flex;gap:24px;align-items:center}
+.editorialLink{
+ pointer-events:auto;background:none;border:none;color:#E2EAFF;
+ font-size:clamp(16px,1.2vw,17.5px);font-weight:400;letter-spacing:.03em;
+ padding:0 0 5px;cursor:pointer;position:relative;transition:color .16s;
+}
+.editorialLink::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:rgba(154,180,255,.48);transition:background .16s}
+.editorialLink:hover{color:#FFF}
+.editorialLink:hover::after{background:#9AB4FF}
+.editorialLink.quiet{font-size:14.5px;color:#A5AAC0}
+.editorialLink.quiet::after{background:rgba(165,170,192,.35)}
+.editorialLink.quiet:hover{color:#F6F7FA}
 
-/* Smooth cinematic fade-up reveal synced with scroll */
-[data-reveal]{opacity:0;transform:translateY(24px);transition:opacity .75s cubic-bezier(.22,1,.36,1),transform .75s cubic-bezier(.22,1,.36,1)}
+/* SCENE 4: STICKY RUNWAY FOR PARALLEL FORK (Title stays cleanly framed while twin worlds open!) */
+.actFork{min-height:215dvh;display:block;padding:0;position:relative}
+.forkSticky{position:sticky;top:72px;height:calc(100dvh - 72px);display:flex;align-items:stretch}
+.forkInner{display:flex;flex-direction:column;justify-content:space-between;height:100%;padding:28px 0 36px}
+.forkHeader{max-width:560px;margin:0 auto;text-align:center;pointer-events:auto}
+.forkHeader .actTitle{font-size:clamp(38px,3.8vw,54px);margin-bottom:6px}
+.forkHeader .actEn{font-size:clamp(20px,1.9vw,26px);margin-bottom:10px}
+.forkHeader .actLead{font-size:clamp(15.5px,1.15vw,17.5px);margin-bottom:0}
+.forkFooter{display:flex;justify-content:center;pointer-events:auto}
+.forkTrigger{
+ pointer-events:auto;display:inline-flex;align-items:center;gap:9px;
+ padding:8px 18px;border-radius:999px;
+ background:rgba(15,17,24,.74);border:1px solid rgba(184,164,236,.3);
+ color:#D9DDEC;font-size:13px;font-weight:400;letter-spacing:.05em;
+ cursor:pointer;backdrop-filter:blur(8px);
+ transition:border-color .2s,background .2s,color .2s,transform .15s;
+}
+.forkTrigger i{width:5px;height:5px;border-radius:999px;background:#B8A4EC;box-shadow:0 0 8px rgba(184,164,236,.65)}
+.forkTrigger:hover{border-color:#9AB4FF;background:rgba(24,28,42,.92);color:#FFF}
+.forkTrigger:active{transform:scale(.98)}
+
+/* Silent cinematic breath between parallel fork dissolution & pure charcoal closing */
+.closingBreath{height:48dvh;pointer-events:none}
+
+/* SCENE 5: PURE CHARCOAL BRAND MANIFESTO CLOSING + ACADEMIC JOURNAL CASE INDEX */
+.actClosing{
+ min-height:112dvh;
+ justify-content:center;
+ padding:136px 0 120px;
+ background:linear-gradient(180deg,rgba(12,13,17,0) 0%,#0C0D11 22%,#0C0D11 100%);
+}
+.closingWrap{max-width:920px;margin:0 auto;pointer-events:auto}
+
+.manifestoBlock{text-align:center;padding:24px 0 88px}
+.manifestoTitle{
+ font-family:var(--font-serif-zh);
+ font-size:clamp(30px,3.3vw,46px);
+ font-weight:500;
+ letter-spacing:.04em;
+ line-height:1.42;
+ color:#F7F8FB;
+ margin:0 auto 28px;
+ max-width:860px;
+}
+.mChunk{display:inline-block;white-space:nowrap}
+
+.manifestoTagline{margin:0 0 42px}
+.manifestoTagline .tl1{font-size:clamp(26px,2.4vw,36px)}
+.manifestoTagline .tl2{font-size:clamp(29px,2.7vw,40px)}
+.manifestoSubLink{margin-top:26px}
+
+/* Academic Journal / Research Institute Directory Case Index */
+.journalIndex{border-top:1px solid rgba(246,247,250,.14);margin-top:8px}
+.journalItem{
+ display:flex;justify-content:space-between;align-items:flex-end;gap:40px;
+ padding:34px 0;border-bottom:1px solid rgba(246,247,250,.1);
+ transition:border-color .2s;
+}
+.journalItem:hover{border-bottom-color:rgba(154,180,255,.35)}
+.jiMain{max-width:600px}
+.jiQuestion{
+ font-family:var(--font-serif-zh);
+ font-size:clamp(21px,1.85vw,26px);
+ font-weight:500;
+ line-height:1.48;
+ letter-spacing:.02em;
+ color:#F4F5F8;
+ margin:0 0 12px;
+ text-wrap:pretty;
+}
+.jiMeta{font-size:14.5px;color:#9BA0B4;margin:0;letter-spacing:.02em;line-height:1.6}
+.jiActions{display:flex;gap:22px;flex-wrap:wrap;flex:none;padding-bottom:2px}
+.jiLink{
+ background:none;border:none;color:#C8D4F5;font-size:15px;font-weight:400;
+ padding:0 0 3px;cursor:pointer;position:relative;transition:color .16s;
+}
+.jiLink::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:transparent;transition:background .16s}
+.jiLink:hover{color:#FFF}
+.jiLink:hover::after{background:#9AB4FF}
+
+/* Right Scroll Rail + Quiet Help Popover */
+.sandboxRail{position:fixed;right:24px;bottom:24px;z-index:20;display:flex;flex-direction:column;align-items:flex-end;gap:16px}
+.railTicks{display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
+.rTick{width:8px;height:1px;background:#7F8496;opacity:.4;transition:all .25s}
+.rTick.on{width:22px;height:1.5px;background:#9AB4FF;opacity:1}
+
+.brandHelp{position:relative}
+.brandHelp summary{list-style:none;width:22px;height:22px;border-radius:999px;border:1px solid rgba(246,247,250,.16);background:rgba(14,15,20,.72);color:#8D92A4;font:400 11px var(--mono);display:grid;place-items:center;cursor:pointer;transition:border-color .15s,color .15s}
+.brandHelp summary::-webkit-details-marker{display:none}
+.brandHelp summary:hover{border-color:#9AB4FF;color:#F6F7FA}
+.brandHelpPop{position:absolute;right:0;bottom:32px;width:265px;background:rgba(14,15,20,.94);border:1px solid rgba(246,247,250,.12);border-radius:4px;padding:12px 14px;font-size:12.5px;line-height:1.7;color:#A5A9B8;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.brandHelpPop p{margin:0 0 6px}.brandHelpPop p:last-child{margin:0}
+
+/* Smooth Editorial Reveal */
+[data-reveal]{opacity:0;transform:translateY(20px);transition:opacity .75s cubic-bezier(.22,1,.36,1),transform .75s cubic-bezier(.22,1,.36,1)}
 [data-reveal].shown{opacity:1;transform:none}
 
-@media(max-width:920px){
+@media (prefers-reduced-motion:reduce){
+ [data-reveal]{opacity:1;transform:none;transition:none}
+ .scrollCue i{animation:none}
+}
+
+@media(max-width:980px){
  .brandNav a{display:none}
- .sandboxRail .boundaryNote{display:none}
- .alignRight .brandInner,.alignLeft .brandInner{justify-content:flex-start}
- .act3Wrap{align-items:flex-start;text-align:left}
+ .brandScrim{background:linear-gradient(180deg,rgba(12,13,17,.84) 0%,rgba(12,13,17,.56) 55%,rgba(12,13,17,.84) 100%)}
+ .journalItem{flex-direction:column;align-items:flex-start;gap:18px}
+ .mChunk{white-space:normal}
 }
